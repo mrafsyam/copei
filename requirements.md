@@ -47,10 +47,12 @@ program, and pay online.
   "Sign in to earn stamp points on this order" — so guests aren't blocked
   but are nudged to convert.
 - **Guest → member conversion**: if a guest places an order and then
-  creates an account shortly after (e.g., same device/session), should
-  that order retroactively earn stamps? Default assumption: no — only
-  orders placed while logged in earn stamps, to keep the logic simple.
-  Flag if this should behave differently (see Open Questions).
+  creates an account **within 1 hour** of that order, the order
+  retroactively earns stamps (matched by phone number and/or device/
+  session ID captured at checkout). Orders claimed after the 1-hour window
+  do not earn stamps. This requires the `Orders` tab to record a
+  `guestPhone`/session identifier and order timestamp so the claim logic
+  can match and backfill the `Members` stamp balance on signup.
 - Profile: name, phone, email, date of birth (for birthday rewards, if
   desired), preferred outlet, saved payment methods.
 - Password reset / OTP re-verification flow.
@@ -121,10 +123,10 @@ program, and pay online.
   operating hours).
 - Order confirmation with estimated ready time.
 - Real-time order status tracking (Received → Preparing → Ready for
-  Pickup → Completed). Logged-in users get push notifications; guests get
-  SMS updates to the phone number they entered at checkout (needs an SMS
-  provider — see Open Questions) and/or can check status via an order-
-  tracking link.
+  Pickup → Completed). Logged-in users get push notifications. Guests
+  track status **in-app only**: after checkout they land on a live order-
+  status screen (and a shareable tracking link/URL keyed by order ID, so
+  they can reopen it from a browser tab or bookmark) — no SMS.
 - Order history with reorder capability — **members only**, since guest
   orders aren't tied to an account. Guests get a one-time digital receipt
   at checkout instead.
@@ -249,17 +251,13 @@ from-scratch CMS:
 - Payment gateway: HitPay (Malaysia). ✅
 - Login policy: **not required to order; required to earn/redeem stamp
   points and vouchers.** ✅
+- Guest order status updates: **in-app tracking only** (live status screen
+  + reopenable tracking link), no SMS. ✅
+- Guest → member conversion: **retroactive stamps allowed if the guest
+  signs up within 1 hour of placing the order**, matched by phone/session
+  ID; no backfill after that window. ✅
 
 **Still open:**
-- **SMS provider for guest order updates**: guests have no push
-  notification channel, so status updates need SMS (or rely solely on an
-  in-app tracking link they keep the tab/screen open on). Is an SMS budget
-  acceptable, and is there a preferred Malaysian SMS gateway, or should
-  guest status updates be tracking-link-only (no SMS) for v1?
-- **Guest → member conversion**: confirmed default is that guest orders
-  never retroactively earn stamps even if the guest later signs up. Confirm
-  this is acceptable, or should there be a grace-period "claim this order"
-  flow?
 - **Concurrency & scale on Google Sheets**: Sheets/Apps Script has request
   quotas (Apps Script: ~20,000 URL Fetch calls/day on free tier, ~6 min
   execution limit per call) and no real transactions — two near-simultaneous
