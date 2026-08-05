@@ -22,7 +22,7 @@ program, and pay online.
 
 | Role | Description |
 |---|---|
-| Guest | Can browse menu and outlet info without an account. |
+| Guest | Can browse menu, outlet info, **and place/pay for orders** without an account. Guest orders do not earn stamp points and cannot redeem member vouchers. |
 | Customer | Registered user; orders, earns/redeems stamps, holds vouchers. |
 | Outlet Staff | Views incoming orders for their outlet, marks them ready/completed. |
 | Admin | Manages menu, pricing, outlets, promotions, membership rules, and views reporting across outlets. |
@@ -30,10 +30,27 @@ program, and pay online.
 ## 3. Feature Requirements
 
 ### 3.1 Authentication & Onboarding
+- **Login is optional for ordering, required for loyalty.** Users can
+  browse the menu and complete a full order + payment as a guest — no
+  account needed. An account is only required to enroll in the Copei
+  Coffee Club and accumulate/redeem stamp points and member vouchers.
+- Guest checkout still collects a name and phone number (for pickup
+  identification and order-status updates via SMS, since guests won't get
+  push notifications without the app's logged-in state) but does not
+  create a `Members` record.
 - Sign up via phone number (OTP) and/or email + password; optional social
   login (Google/Apple) for lower friction.
 - On successful registration: automatic Copei Coffee Club enrollment (see
   3.3) and immediate issuance of Welcome Rewards (see 3.4).
+- **Prompt to log in/sign up is shown at key moments** rather than gating
+  the flow: on app launch (skippable), and at checkout with messaging like
+  "Sign in to earn stamp points on this order" — so guests aren't blocked
+  but are nudged to convert.
+- **Guest → member conversion**: if a guest places an order and then
+  creates an account shortly after (e.g., same device/session), should
+  that order retroactively earn stamps? Default assumption: no — only
+  orders placed while logged in earn stamps, to keep the logic simple.
+  Flag if this should behave differently (see Open Questions).
 - Profile: name, phone, email, date of birth (for birthday rewards, if
   desired), preferred outlet, saved payment methods.
 - Password reset / OTP re-verification flow.
@@ -78,6 +95,8 @@ program, and pay online.
   expiry, min. spend if any).
 
 ### 3.5 Copei Stamp Points & Rewards Redemption
+- **Requires login.** Only orders placed while signed in accrue stamps;
+  guest orders never do (see 3.1).
 - Users earn stamp points per currency unit spent (e.g., RM1 = 1 stamp) via
   the app — earn rate must be admin-configurable.
 - Stamps accumulate automatically on completed/paid orders.
@@ -90,16 +109,25 @@ program, and pay online.
 - Points expiry policy (if any) should be visible to the user, not silent.
 
 ### 3.6 Mobile Ordering (Pickup)
+- **No login required to order.** Guests and logged-in users share the same
+  ordering flow; the only differences are (a) guests can't apply
+  stamp-redeemed rewards or accrue stamps, and (b) guests re-enter name/
+  phone each time rather than it being pre-filled from a profile.
 - Single outlet for v1: no outlet picker, but outlet details (address,
   hours, contact, map/directions) shown on a static "Visit Us" screen.
 - Cart: add/remove items, adjust customization and quantity, apply
-  voucher/stamp redemption, view subtotal/tax/total.
+  voucher/stamp redemption (members only), view subtotal/tax/total.
 - Choose pickup time: ASAP or scheduled for later (subject to outlet
   operating hours).
 - Order confirmation with estimated ready time.
 - Real-time order status tracking (Received → Preparing → Ready for
-  Pickup → Completed), with push notifications on status changes.
-- Order history with reorder capability.
+  Pickup → Completed). Logged-in users get push notifications; guests get
+  SMS updates to the phone number they entered at checkout (needs an SMS
+  provider — see Open Questions) and/or can check status via an order-
+  tracking link.
+- Order history with reorder capability — **members only**, since guest
+  orders aren't tied to an account. Guests get a one-time digital receipt
+  at checkout instead.
 - Digital receipt per order.
 
 ### 3.7 Payment Integration
@@ -219,8 +247,19 @@ from-scratch CMS:
 - Backend/data store: Google Sheets. ✅
 - Admin panel: yes, build one. ✅
 - Payment gateway: HitPay (Malaysia). ✅
+- Login policy: **not required to order; required to earn/redeem stamp
+  points and vouchers.** ✅
 
 **Still open:**
+- **SMS provider for guest order updates**: guests have no push
+  notification channel, so status updates need SMS (or rely solely on an
+  in-app tracking link they keep the tab/screen open on). Is an SMS budget
+  acceptable, and is there a preferred Malaysian SMS gateway, or should
+  guest status updates be tracking-link-only (no SMS) for v1?
+- **Guest → member conversion**: confirmed default is that guest orders
+  never retroactively earn stamps even if the guest later signs up. Confirm
+  this is acceptable, or should there be a grace-period "claim this order"
+  flow?
 - **Concurrency & scale on Google Sheets**: Sheets/Apps Script has request
   quotas (Apps Script: ~20,000 URL Fetch calls/day on free tier, ~6 min
   execution limit per call) and no real transactions — two near-simultaneous
