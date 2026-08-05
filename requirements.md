@@ -35,9 +35,9 @@ program, and pay online.
   account needed. An account is only required to enroll in the Copei
   Coffee Club and accumulate/redeem stamp points and member vouchers.
 - Guest checkout still collects a name and phone number (for pickup
-  identification and order-status updates via SMS, since guests won't get
-  push notifications without the app's logged-in state) but does not
-  create a `Members` record.
+  identification and for matching a same-day signup during the 1-hour
+  conversion window below) but does not create a `Members` record. Order
+  status is tracked in-app only (see 3.6) — no SMS.
 - Sign up via phone number (OTP) and/or email + password; optional social
   login (Google/Apple) for lower friction.
 - On successful registration: automatic Copei Coffee Club enrollment (see
@@ -91,8 +91,8 @@ program, and pay online.
 ### 3.4 Welcome Rewards
 - New users automatically receive a **Buy 1 Free 1** voucher immediately
   upon successful registration.
-- Voucher has defined validity (e.g., expires in N days) — must be
-  configurable by admin, not hardcoded.
+- Default validity: **30 days** from issuance — configurable by admin via
+  `LoyaltyConfig`/`Vouchers`, not hardcoded.
 - Voucher terms surfaced clearly to the user (which items it applies to,
   expiry, min. spend if any).
 
@@ -108,7 +108,10 @@ program, and pay online.
   generated → applied at checkout or redeemed in-store via code/QR.
 - Transaction history: view how stamps were earned/spent, with dates and
   order references.
-- Points expiry policy (if any) should be visible to the user, not silent.
+- Redeemed rewards/vouchers default to **30 days** validity from
+  redemption — configurable per reward in the `Rewards` tab, and clearly
+  shown to the user (stamp points themselves do not expire unless a policy
+  is set later).
 
 ### 3.6 Mobile Ordering (Pickup)
 - **No login required to order.** Guests and logged-in users share the same
@@ -133,8 +136,11 @@ program, and pay online.
 - Digital receipt per order.
 
 ### 3.7 Payment Integration
-- **Gateway: HitPay (Malaysia)**, which natively supports the required
-  methods in one integration:
+- **Gateway: HitPay (Malaysia)**. Account does not exist yet — **creating
+  and verifying the HitPay merchant account (KYC/business verification) is
+  a prerequisite task**, likely on the critical path since it can take a
+  few days; should be kicked off early, in parallel with app development.
+- Natively supports the required methods in one integration:
   - Credit/debit cards (Visa/Mastercard)
   - Online banking via **FPX**
   - E-wallets: **Touch 'n Go eWallet**, **GrabPay**, **ShopBack Pay**
@@ -143,16 +149,19 @@ program, and pay online.
   open HitPay's hosted checkout (in-app webview or `url_launcher`) so card
   and e-wallet data never touch our own code — keeps us out of PCI-DSS
   scope.
-- Order is confirmed as "Paid" only after HitPay confirms payment, via
-  either: (a) webhook callback to a small server endpoint, or (b) polling
-  HitPay's payment status API after the user returns from checkout — needs
-  a decision once the backend hosting question (3.9) is settled, since
-  Apps Script Web Apps can receive webhooks but with caveats (see Open
-  Questions).
+- Order is confirmed as "Paid" only after HitPay confirms payment via
+  **webhook callback to the Apps Script Web App**. Before building the
+  full flow, run a **short proof-of-concept spike** to confirm Apps Script
+  can reliably receive and verify HitPay's webhook POST (auth mode,
+  payload format, latency) — if it proves unreliable, fall back to status
+  polling or move this endpoint to a Cloud Function instead.
 - Payment happens at checkout, in-app, before the order is sent to the
   outlet (prepaid pickup model).
-- Payment failure/retry handling; refund flow for cancelled orders (HitPay
-  supports refunds via API/dashboard).
+- Payment failure/retry handling.
+- **Refunds**: staff can trigger a refund for any order, any time, from
+  the admin panel (no time-window restriction), which calls HitPay's
+  refund API and updates the order's status/payment status in the
+  `Orders` tab.
 
 ### 3.8 Notifications
 - Push notifications for: order status updates, voucher/reward expiry
@@ -164,17 +173,22 @@ Backend of record is **Google Sheets** (one workbook, multiple tabs), so the
 admin panel is largely a friendly UI over that sheet rather than a
 from-scratch CMS:
 
+- **Admin-panel-only editing**: staff do not edit the raw Google Sheet
+  directly — all menu, order, and promo changes go through the admin
+  panel UI, which writes to the sheet via the Apps Script API. This keeps
+  the schema consistent and avoids accidental breakage (renamed columns,
+  deleted rows). The sheet itself should be locked down (view-only /
+  restricted edit access) for anyone outside the admin panel's service
+  account.
 - **Order queue**: tab (e.g. `Orders`) with one row per order — order ID,
-  items, customization, status, pickup time, payment status, customer. A
-  lightweight web admin panel (Flutter Web, reused from the customer app or
-  a separate small app) reads/writes this tab so staff get buttons
-  ("Mark Preparing / Ready / Completed") instead of editing cells directly.
-  Direct Sheets editing stays available as a fallback.
+  items, customization, status, pickup time, payment status, customer. The
+  admin panel reads/writes this tab so staff get buttons ("Mark
+  Preparing / Ready / Completed", "Refund") instead of editing cells.
 - **Menu & pricing**: tab (e.g. `MenuItems`) with category, name,
   description, hot/iced prices, add-on prices, availability toggle, badge
-  (Best Seller/Recommended). Staff can edit prices/availability directly in
-  Sheets — the app should read this tab live (or on a short cache/poll
-  interval) so changes show up in the customer app without a release.
+  (Best Seller/Recommended). Edited via the admin panel; the customer app
+  reads this tab live (or on a short cache/poll interval) so changes show
+  up without a release.
 - **Promotions & vouchers**: tab (e.g. `Vouchers`) defining voucher code,
   type (Buy1Free1, % off, free item), eligible items, validity window,
   target audience (all users / new users only).
@@ -222,12 +236,17 @@ from-scratch CMS:
   - *Alternative*: a small serverless function (Cloud Functions/Firebase
     Functions) using a service account + Google Sheets API — more
     reliable for concurrency and easier to unit test than Apps Script, at
-    the cost of a second platform to manage. **Recommendation: start with
-    Apps Script for speed; migrate this layer only (not the data model) if
-    order volume or concurrency issues appear** — see Open Questions.
-- **Auth**: Firebase Auth (phone OTP / email) recommended purely for
-  identity — Sheets has no built-in user auth. The resulting Firebase UID
-  becomes the key used in the `Members` tab.
+    the cost of a second platform to manage.
+  - **Decision**: expected peak volume is moderate (~20–60 orders/hour), so
+    **start with Apps Script**, but mitigate the known race-condition risk
+    on stamp/order updates by wrapping writes in Apps Script's
+    `LockService` (pessimistic lock per critical section) rather than
+    assuming Sheets handles concurrency safely. Revisit moving to Cloud
+    Functions if load grows past this range or `LockService` contention
+    becomes a bottleneck in practice.
+- **Auth**: **Firebase Auth** (phone OTP / email) for identity — confirmed.
+  Sheets has no built-in user auth, so the resulting Firebase UID becomes
+  the key used in the `Members` tab.
 - **Push notifications**: Firebase Cloud Messaging (FCM), since Sheets/Apps
   Script cannot push to devices on their own.
 - **Payments**: HitPay (Malaysia) — Payment Request API + hosted checkout,
@@ -236,57 +255,42 @@ from-scratch CMS:
 - **Admin panel**: reuse the Flutter Web build with a staff-only
   login/route (simplest, one codebase), backed by the same Apps Script API.
 
+### 5.1 Branding
+No separate brand kit exists yet — visual design should be derived from
+the Copei Coffee logo and the physical menu board (yellow/black checkered
+motif, bold black display type, van/road-trip logo mark). A minimal design
+system (color palette, type scale, component styles) should be proposed
+early and confirmed before broad UI build-out, rather than guessed
+per-screen.
+
 ## 6. Out of Scope (for now)
 - Delivery ordering (only self-pickup is in scope per current
   requirements).
 - Dine-in table ordering.
 - Multi-currency / international expansion.
 
-## 7. Open Questions
+## 7. Decisions Log
 
-**Resolved:**
-- Outlets: single outlet for v1. ✅
-- Backend/data store: Google Sheets. ✅
-- Admin panel: yes, build one. ✅
-- Payment gateway: HitPay (Malaysia). ✅
-- Login policy: **not required to order; required to earn/redeem stamp
-  points and vouchers.** ✅
-- Guest order status updates: **in-app tracking only** (live status screen
-  + reopenable tracking link), no SMS. ✅
-- Guest → member conversion: **retroactive stamps allowed if the guest
-  signs up within 1 hour of placing the order**, matched by phone/session
-  ID; no backfill after that window. ✅
+All open questions from earlier drafts have been resolved:
 
-**Still open:**
-- **Concurrency & scale on Google Sheets**: Sheets/Apps Script has request
-  quotas (Apps Script: ~20,000 URL Fetch calls/day on free tier, ~6 min
-  execution limit per call) and no real transactions — two near-simultaneous
-  stamp updates could race. Fine for a single outlet at modest order
-  volume; what's the expected peak orders/hour? This determines whether
-  Apps Script is sufficient at launch or we should start with the Cloud
-  Functions + Sheets API alternative instead.
-- **Webhook reachability for Apps Script**: Apps Script Web Apps can
-  receive HitPay's webhook POST, but doGet/doPost auth modes and IP/format
-  quirks need a spike to confirm reliably before committing. Should we
-  timebox a proof-of-concept before finalizing this as the payment
-  confirmation path?
-- **Who owns/edits the Google Sheet day-to-day?** If outlet staff edit
-  `MenuItems`/`Orders` directly (not just through the admin panel UI), we
-  need to guard against accidental structural changes (renamed columns,
-  deleted rows) breaking the app — e.g., a protected header row, data
-  validation, or a "staging" tab reviewed before it goes live.
-- **Auth provider**: confirm Firebase Auth for OTP/login is acceptable
-  (adds Firebase as a second platform alongside Sheets), or is there a
-  preference to avoid Firebase entirely and use a simpler custom OTP
-  service?
-- **HitPay account status**: do you already have a HitPay Malaysia merchant
-  account, or does that need to be set up first (KYC/business verification
-  can take a few days)?
-- **Refund/cancellation policy**: who can trigger a refund (staff via admin
-  panel, or manually via HitPay dashboard only) and within what time
-  window after an order is placed?
-- **Reward/voucher expiry defaults**: what should the default validity be
-  for the Welcome Rewards Buy1Free1 voucher, and for stamp-redeemed
-  rewards (e.g., 30 days)?
-- **Branding assets**: do you have a logo/brand kit (colors, fonts) beyond
-  the menu board, for the app's visual design?
+| Decision | Answer |
+|---|---|
+| Outlets | Single outlet for v1 (data model keyed by `outletId` for future growth). |
+| Backend/data store | Google Sheets, fronted by a Google Apps Script Web App. |
+| Admin panel | Yes — admin-panel-only editing, staff never touch the raw sheet directly. |
+| Payment gateway | HitPay (Malaysia); merchant account not yet created — treat setup as a critical-path prerequisite task. |
+| Auth provider | Firebase Auth (phone OTP / email). |
+| Push notifications | Firebase Cloud Messaging. |
+| Login policy | Not required to order; required to earn/redeem stamp points and vouchers. |
+| Guest order tracking | In-app only (live status screen + reopenable tracking link) — no SMS. |
+| Guest → member conversion | Retroactive stamps if the guest signs up within 1 hour of ordering (matched by phone/session ID); no backfill after that. |
+| Peak order volume | Moderate, ~20–60 orders/hour — Apps Script + `LockService` for concurrency safety; revisit Cloud Functions if this grows. |
+| Payment confirmation | Webhook to Apps Script Web App — **spike/POC first** to validate reliability before full build-out. |
+| Refund policy | Staff can refund any order, any time, via the admin panel (calls HitPay refund API). |
+| Voucher/reward expiry default | 30 days (both Welcome Rewards Buy1Free1 and stamp-redeemed rewards), admin-configurable. |
+| Branding | No separate brand kit — derive visual design from the logo/menu board; propose a design system early (see 5.1). |
+
+No outstanding open questions remain from this round. New questions will
+surface during implementation (e.g., specifics of the Apps Script webhook
+spike, exact `LockService` critical sections) — track those separately as
+they come up rather than pre-guessing them here.
