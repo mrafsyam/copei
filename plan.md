@@ -39,37 +39,69 @@ Goal: unblock everything else — accounts, projects, and scaffolding exist.
 Goal: a working API layer the app can call for menu, orders, and loyalty
 data, safe under concurrent writes.
 
-- [ ] Define and document the `MenuItems` row schema (category, name,
+- [x] Define and document the `MenuItems` row schema (category, name,
       description, hot/iced prices, add-on prices, availability, badge).
-- [ ] Define and document the `Orders` row schema (order ID, items JSON,
+      **Done** — `setup-instructions/03-google-sheets-workbook-setup.md`.
+- [x] Define and document the `Orders` row schema (order ID, items JSON,
       customization, status, pickup time, payment status, customer/guest
-      identifier, timestamp).
-- [ ] Define and document the `Members` row schema (Firebase UID, stamp
-      balance, active vouchers, join date).
-- [ ] Define and document the `Vouchers` row schema (code, type, eligible
-      items, validity window, target audience).
-- [ ] Define and document the `LoyaltyConfig` row schema (stamp earn rate).
-- [ ] Define and document the `Rewards` row schema (reward name, stamp
-      cost, eligible items, validity).
+      identifier, timestamp). **Done** — same file.
+- [x] Define and document the `Members` row schema (Firebase UID, stamp
+      balance, active vouchers, join date). **Done** — same file.
+- [x] Define and document the `Vouchers` row schema (code, type, eligible
+      items, validity window, target audience). **Done** — same file.
+- [x] Define and document the `LoyaltyConfig` row schema (stamp earn
+      rate). **Done** — same file, pre-filled with the 30-day/RM1=1 stamp
+      defaults from `requirements.md`.
+- [x] Define and document the `Rewards` row schema (reward name, stamp
+      cost, eligible items, validity). **Done** — same file.
 - [ ] Lock down direct Sheet access (view-only / restricted edit) so only
-      the Apps Script service account and admin panel can write.
-- [ ] Build Apps Script endpoint: `GET` menu (reads `MenuItems`, returns
-      JSON).
-- [ ] Build Apps Script endpoint: `POST` create order (writes `Orders` row,
-      returns order ID).
-- [ ] Build Apps Script endpoint: `GET` order status by ID (for the guest
-      tracking link and in-app polling).
-- [ ] Implement stamp-balance update logic wrapped in Apps Script
+      the Apps Script service account and admin panel can write. **Not
+      done** — depends on the sheet existing first (Step 3, deferred by
+      you for now).
+- [x] Build Apps Script endpoint: `GET` menu (reads `MenuItems`, returns
+      JSON). **Code written** in `backend/apps_script/Code.gs`
+      (`MenuService_getMenu`) — not yet live-tested, since deployment
+      (Step 4) is deferred.
+- [x] Build Apps Script endpoint: `POST` create order (writes `Orders` row,
+      returns order ID). **Code written** (`OrderService_createOrder`) —
+      same caveat.
+- [x] Build Apps Script endpoint: `GET` order status by ID (for the guest
+      tracking link and in-app polling). **Code written**
+      (`OrderService_getOrderStatus`) — same caveat.
+- [x] Implement stamp-balance update logic wrapped in Apps Script
       `LockService` to prevent race conditions on concurrent writes.
-- [ ] Build Apps Script endpoint: voucher/reward redemption (deduct
-      stamps, issue voucher).
-- [ ] Build Apps Script endpoint: HitPay webhook receiver (marks order
-      paid, triggers stamp accrual).
+      **Code written** (`LoyaltyService_accrueStamps_`, `withLock_`) —
+      same caveat.
+- [x] Build Apps Script endpoint: voucher/reward redemption (deduct
+      stamps, issue voucher). **Code written**
+      (`LoyaltyService_redeemReward`) — same caveat.
+- [x] Build Apps Script endpoint: HitPay webhook receiver (marks order
+      paid, triggers stamp accrual). **Code written**
+      (`HitPayWebhook_handle`) — signature verification algorithm is
+      **unverified against a real HitPay payload**, see caveat in
+      `backend/apps_script/README.md`. Needs the Phase 1 POC below.
 - [ ] Spike/POC: confirm Apps Script Web App reliably receives and
       verifies HitPay's webhook POST (auth mode, payload format, latency)
-      before relying on it as the payment-confirmation path.
-- [ ] Build Apps Script endpoint: guest→member stamp conversion (matches
+      before relying on it as the payment-confirmation path. **Blocked**
+      on `setup-instructions/01` (HitPay account) and `04` (deployment),
+      both deferred by you for now.
+- [x] Build Apps Script endpoint: guest→member stamp conversion (matches
       phone/session ID within the 1-hour window, backfills `Members`).
+      **Code written** (`LoyaltyService_convertGuestOrders`) — same
+      live-testing caveat as above.
+
+**Status**: all Phase 1 backend code is written in
+`backend/apps_script/Code.gs` (single file by design — see its header
+comment). None of it has run against a live Apps Script deployment yet,
+since that requires Steps 3–4 from `setup-instructions/`, which you've
+deferred. `node --check` confirms the file has no JavaScript syntax
+errors, and the code block embedded in
+`setup-instructions/04-apps-script-deployment-setup.md` has been
+diff-verified identical to the source file — but Apps Script's actual
+runtime behavior (its specific APIs like `SpreadsheetApp`, `LockService`,
+`Utilities`) can only be verified by deploying it. Treat this as
+"ready to deploy and test," not "verified working," until Steps 3–4 are
+done.
 
 ## Phase 2 — Auth & Membership
 Goal: users can sign up/log in, and every registered user is auto-enrolled
