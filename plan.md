@@ -158,29 +158,107 @@ this could **not** verify in this sandbox:
   but untested — it needs the real `google-services.json` from Step 2
   plus an actual Android build to confirm.
 
+**Update (Phase 3 work below actually ran the app in a browser)**: three
+real bugs surfaced this way and are now fixed — see the Phase 3 status
+note for details. The Firebase-placeholder and Android/iOS caveats above
+still stand.
+
 ## Phase 3 — Menu & Ordering (Customer App)
 Goal: any user, guest or member, can browse the menu and complete a paid
 pickup order.
 
-- [ ] Build menu browsing UI organized by category (Latte, Hiyodori
+- [x] Build menu browsing UI organized by category (Latte, Hiyodori
       Matcha, Mocktail, Chocolate, Favourite, Tea & Soda) reading live from
-      the Phase 1 menu endpoint.
-- [ ] Build item detail/customization UI (Hot/Iced toggle, extra shot,
-      syrup add-on, price updates live with selections).
-- [ ] Build cart screen (add/remove items, adjust quantity/customization,
-      subtotal/tax/total).
-- [ ] Build guest checkout name/phone capture step.
-- [ ] Build pickup time selection (ASAP vs. scheduled, constrained to
-      outlet operating hours).
-- [ ] Build the static "Visit Us" screen (outlet address, hours, contact,
-      map/directions).
-- [ ] Build order confirmation screen with estimated ready time.
-- [ ] Build in-app live order-status screen (Received → Preparing → Ready
+      the Phase 1 menu endpoint. **Done** — `lib/features/menu/`.
+- [x] Build item detail/customization UI (Hot/Iced toggle, extra shot,
+      syrup add-on, price updates live with selections). **Done** —
+      `item_detail_screen.dart`.
+- [x] Build cart screen (add/remove items, adjust quantity/customization,
+      subtotal/tax/total). **Done** — `lib/features/cart/`. No separate
+      tax line: menu prices are treated as all-inclusive, matching how the
+      backend computes `total` (no tax field in the `Orders` schema).
+- [x] Build guest checkout name/phone capture step. **Done** — part of
+      `checkout_screen.dart`.
+- [x] Build pickup time selection (ASAP vs. scheduled, constrained to
+      outlet operating hours). **Done** — same file. Outlet hours are a
+      placeholder pending real values (see `lib/core/outlet_info.dart`).
+- [x] Build the static "Visit Us" screen (outlet address, hours, contact,
+      map/directions). **Done** — `lib/features/outlet/visit_us_screen.dart`.
+      Address/phone/hours/map link are placeholders — **needed from you**,
+      not something that can be looked up.
+- [x] Build order confirmation screen with estimated ready time. **Done**,
+      merged into the order-status screen below rather than a separate
+      screen — checkout navigates straight to `/order/:orderId`, which
+      shows "Received" as its initial state. Avoids two screens showing
+      the same data.
+- [x] Build in-app live order-status screen (Received → Preparing → Ready
       → Completed) with a shareable/reopenable tracking link keyed by
-      order ID for guests.
-- [ ] Build order history + reorder screen (members only).
-- [ ] Build digital receipt (shown to guests at checkout, saved to order
-      history for members).
+      order ID for guests. **Done** — `order_status_screen.dart`, routed
+      at `/order/:orderId` via `go_router` (a real, bookmarkable URL).
+      Polls the backend every 5s (Apps Script has no push/webhook
+      mechanism to the client).
+- [x] Build order history + reorder screen (members only). **Done** —
+      `order_history_screen.dart` (needed a new backend action,
+      `memberOrders`, added to `Code.gs`). Reorder reconstructs cart lines
+      from the stored order snapshot.
+- [x] Build digital receipt (shown to guests at checkout, saved to order
+      history for members). **Done**, also merged into the order-status
+      screen (same reasoning as the confirmation screen) rather than a
+      third redundant view.
+
+**Status — this phase actually ran in a browser, not just `flutter
+analyze`/`build`.** Chromium is pre-installed in this sandbox, so instead
+of stopping at "it compiles," the built app was served locally and
+screenshotted/console-inspected via the Chrome DevTools Protocol. That
+surfaced three real, fixed bugs — not sandbox-only artifacts, all three
+would affect real users under the right conditions:
+
+1. **`Firebase.initializeApp()` could hang forever, blanking the whole
+   app.** On Flutter Web it dynamically imports the Firebase JS SDK from
+   a CDN; if that fetch fails outright, the returned Future never
+   resolves *or* rejects — a bare `await`, even wrapped in try/catch,
+   just hangs, so `runApp()` is never reached. Fixed with an explicit
+   `.timeout(Duration(seconds: 8))` in `main.dart`. This matters for real
+   users too: anyone offline or on a network that blocks Firebase's CDN
+   would have hit the same permanent blank screen, directly breaking the
+   "no login required to order" requirement.
+2. **Riverpod 3's default provider retry masked errors as an endless
+   spinner.** Failed `FutureProvider`s (e.g. a menu fetch failure) retry
+   silently with exponential backoff instead of settling into a visible
+   error state — from the user's side, indistinguishable from a stuck
+   loading screen. Fixed by disabling retry app-wide via
+   `ProviderScope(retry: (retryCount, error) => null)` in `main.dart`, so
+   `.when(error: ...)` branches now show immediately on the first
+   failure.
+3. **All on-screen text was invisible.** Flutter Web's default behavior
+   fetches the Roboto font from Google Fonts' CDN at runtime rather than
+   bundling it; when that fetch fails, text glyphs simply don't render —
+   no error, no fallback, just blank space (icons were unaffected, since
+   Material Icons ships as a local asset). Fixed by bundling Roboto
+   Regular + Bold locally (`assets/fonts/`, declared in `pubspec.yaml`)
+   and setting `fontFamily: 'Roboto'` explicitly in `app_theme.dart`.
+   Real-world equivalent: any user on a network that blocks Google
+   Fonts' CDN (common on corporate/school networks, some privacy tools)
+   would see a text-free app.
+
+Also fixed as a direct consequence of finding bug #1: `ApiClient`'s HTTP
+calls had no timeout either, so a slow/unresponsive backend could produce
+the same "stuck spinner" as bug #2 for reasons unrelated to Riverpod's
+retry behavior. Added a 15s timeout to all backend calls
+(`lib/core/api_client.dart`).
+
+Separately, also fixed a real (if minor) layout bug caught by the same
+screenshot testing: the "Sign In" text button overflowed the app bar at
+412px-wide viewports (a common Android phone width) — changed to an
+icon-only button matching the other app bar actions.
+
+None of this required the deferred manual setup steps — it was all
+caught with the placeholder Firebase/backend config still in place,
+because the *app's own resilience to failure* was the thing being tested,
+not the (currently absent) real backend. Once Firebase and the backend
+are actually configured, `flutter build web` should be re-verified once
+more, but the failure-handling behavior itself is now proven, not just
+assumed.
 
 ## Phase 4 — Loyalty & Rewards (Customer App)
 Goal: members can see and use their stamps, vouchers, and rewards.

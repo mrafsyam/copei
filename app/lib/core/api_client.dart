@@ -77,34 +77,80 @@ class ApiClient {
     });
   }
 
+  Future<List<dynamic>> getMenu() async {
+    return await _getRaw({'action': 'menu'}) as List<dynamic>;
+  }
+
+  Future<Map<String, dynamic>> createOrder({
+    required List<Map<String, dynamic>> items,
+    String? memberId,
+    String? guestName,
+    String? guestPhone,
+    required String pickupTime,
+    double discount = 0,
+  }) {
+    return _post({
+      'action': 'createOrder',
+      'items': items,
+      if (memberId != null) 'memberId': memberId,
+      if (guestName != null) 'guestName': guestName,
+      if (guestPhone != null) 'guestPhone': guestPhone,
+      'pickupTime': pickupTime,
+      'discount': discount,
+    });
+  }
+
+  Future<Map<String, dynamic>> getOrderStatus(String orderId) {
+    return _get({'action': 'orderStatus', 'orderId': orderId});
+  }
+
+  Future<List<dynamic>> getMemberOrders(String memberId) async {
+    return await _getRaw({'action': 'memberOrders', 'memberId': memberId})
+        as List<dynamic>;
+  }
+
   Future<Map<String, dynamic>> _get(Map<String, String> query) async {
+    final data = await _getRaw(query);
+    return data as Map<String, dynamic>? ?? <String, dynamic>{};
+  }
+
+  // Bounded so a slow/unresponsive backend degrades to a visible error
+  // instead of leaving screens stuck on a spinner forever — the same
+  // failure mode that made Firebase.initializeApp() need a timeout in
+  // main.dart (a hung Future never resolves *or* rejects on its own).
+  static const _requestTimeout = Duration(seconds: 15);
+
+  Future<dynamic> _getRaw(Map<String, String> query) async {
     final uri = Uri.parse(
       AppConfig.backendBaseUrl,
     ).replace(queryParameters: query);
-    final response = await _client.get(uri);
+    final response = await _client.get(uri).timeout(_requestTimeout);
     return _decode(response.body);
   }
 
   Future<Map<String, dynamic>> _post(Map<String, dynamic> body) async {
     final withKey = {'apiKey': AppConfig.backendApiKey, ...body};
-    final response = await _client.post(
-      Uri.parse(AppConfig.backendBaseUrl),
-      // text/plain avoids a failed CORS preflight against the Apps Script
-      // Web App on Flutter Web; the backend parses the body as JSON
-      // regardless of declared content type. See
-      // backend/apps_script/README.md.
-      headers: {'Content-Type': 'text/plain;charset=utf-8'},
-      body: jsonEncode(withKey),
-    );
-    return _decode(response.body);
+    final response = await _client
+        .post(
+          Uri.parse(AppConfig.backendBaseUrl),
+          // text/plain avoids a failed CORS preflight against the Apps
+          // Script Web App on Flutter Web; the backend parses the body as
+          // JSON regardless of declared content type. See
+          // backend/apps_script/README.md.
+          headers: {'Content-Type': 'text/plain;charset=utf-8'},
+          body: jsonEncode(withKey),
+        )
+        .timeout(_requestTimeout);
+    final data = _decode(response.body);
+    return data as Map<String, dynamic>? ?? <String, dynamic>{};
   }
 
-  Map<String, dynamic> _decode(String body) {
+  dynamic _decode(String body) {
     final dynamic decoded = jsonDecode(body);
     if (decoded is! Map<String, dynamic> || decoded['ok'] != true) {
       final message = decoded is Map ? decoded['error']?.toString() : null;
       throw ApiException(message ?? 'Unexpected response from server.');
     }
-    return decoded['data'] as Map<String, dynamic>? ?? <String, dynamic>{};
+    return decoded['data'];
   }
 }

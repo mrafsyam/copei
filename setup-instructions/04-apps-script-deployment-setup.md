@@ -65,6 +65,8 @@ normal, not a sign anything went wrong (see the note at the very bottom).
            return okResponse_(MenuService_getMenu());
          case 'orderStatus':
            return okResponse_(OrderService_getOrderStatus(e.parameter.orderId));
+         case 'memberOrders':
+           return okResponse_(OrderService_getMemberOrders(e.parameter.memberId));
          case 'member':
            return okResponse_(MemberService_getMember(e.parameter.memberId));
          default:
@@ -191,8 +193,25 @@ normal, not a sign anything went wrong (see the note at the very bottom).
      if (!orderId) throw new Error('orderId is required.');
      var row = findRowObjectByColumn_(getSheet_('Orders'), 'orderId', orderId);
      if (!row) throw new Error('Order not found: ' + orderId);
+     return OrderService_toSummary_(row);
+   }
+
+   // Order history (Phase 3, members only) — newest first.
+   function OrderService_getMemberOrders(memberId) {
+     if (!memberId) throw new Error('memberId is required.');
+     var rows = getRowsAsObjects_(getSheet_('Orders')).filter(function (r) {
+       return r.memberId === memberId;
+     });
+     rows.sort(function (a, b) {
+       return new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime();
+     });
+     return rows.map(OrderService_toSummary_);
+   }
+
+   function OrderService_toSummary_(row) {
      return {
        orderId: row.orderId,
+       createdAt: row.createdAt,
        orderStatus: row.orderStatus,
        paymentStatus: row.paymentStatus,
        pickupTime: row.pickupTime,

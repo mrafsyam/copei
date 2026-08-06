@@ -30,6 +30,7 @@ Base URL is whatever the deployment gives you
 | `ping` (or no `action` at all) | — | health check |
 | `menu` | — | list available menu items |
 | `orderStatus` | `orderId` | look up one order's status |
+| `memberOrders` | `memberId` | list a member's past orders, newest first (order history) |
 | `member` | `memberId` | fetch a member's profile + stamp balance |
 
 **POST** (JSON body with an `action` field; write actions also require

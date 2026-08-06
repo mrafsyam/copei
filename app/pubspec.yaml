@@ -40,6 +40,7 @@ dependencies:
   firebase_core: ^4.13.0
   firebase_auth: ^6.5.7
   shared_preferences: ^2.5.5
+  go_router: ^17.4.0
 
 dev_dependencies:
   flutter_test:
@@ -74,22 +75,16 @@ flutter:
   # For details regarding adding assets from package dependencies, see
   # https://flutter.dev/to/asset-from-package
 
-  # To add custom fonts to your application, add a fonts section here,
-  # in this "flutter" section. Each entry in this list should have a
-  # "family" key with the font family name, and a "fonts" key with a
-  # list giving the asset and other descriptors for the font. For
-  # example:
-  # fonts:
-  #   - family: Schyler
-  #     fonts:
-  #       - asset: fonts/Schyler-Regular.ttf
-  #       - asset: fonts/Schyler-Italic.ttf
-  #         style: italic
-  #   - family: Trajan Pro
-  #     fonts:
-  #       - asset: fonts/TrajanPro.ttf
-  #       - asset: fonts/TrajanPro_Bold.ttf
-  #         weight: 700
-  #
-  # For details regarding fonts from package dependencies,
-  # see https://flutter.dev/to/font-from-package
+  # Bundled locally rather than left to Flutter Web's default behavior of
+  # fetching Roboto from Google Fonts' CDN (fonts.gstatic.com) at runtime.
+  # That default fails *silently* — no error, just missing text — on any
+  # network that blocks the CDN (this was caught by testing the app in a
+  # sandboxed browser with restricted egress; the same failure would hit
+  # real users on restrictive corporate/school networks or with certain
+  # privacy tools). See app_theme.dart, which sets fontFamily: 'Roboto'.
+  fonts:
+    - family: Roboto
+      fonts:
+        - asset: assets/fonts/Roboto-Regular.ttf
+        - asset: assets/fonts/Roboto-Bold.ttf
+          weight: 700

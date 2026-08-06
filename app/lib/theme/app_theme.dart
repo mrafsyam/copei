@@ -17,6 +17,10 @@ abstract final class AppTheme {
     return ThemeData(
       useMaterial3: true,
       colorScheme: colorScheme,
+      // Explicit, rather than left as Material's implicit default, which
+      // fetches Roboto from Google Fonts' CDN at runtime on web — see the
+      // comment in pubspec.yaml's fonts: section for why that's fragile.
+      fontFamily: 'Roboto',
       scaffoldBackgroundColor: AppColors.cream,
       appBarTheme: const AppBarTheme(
         backgroundColor: AppColors.amber,

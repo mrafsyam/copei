@@ -1,23 +1,73 @@
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'features/auth/auth_providers.dart';
 import 'features/auth/profile_screen.dart';
 import 'features/auth/sign_in_chooser_screen.dart';
+import 'features/cart/cart_providers.dart';
+import 'features/cart/cart_screen.dart';
+import 'features/menu/menu_screen.dart';
+import 'features/order/order_history_screen.dart';
+import 'features/order/order_status_screen.dart';
+import 'features/outlet/visit_us_screen.dart';
 import 'firebase_options.dart';
 import 'theme/app_theme.dart';
 
 const _seenLaunchPromptKey = 'seen_launch_prompt';
 
+final _router = GoRouter(
+  routes: [
+    GoRoute(path: '/', builder: (context, state) => const HomeShell()),
+    // A real, bookmarkable URL — this is the guest "shareable tracking
+    // link" from requirements.md §3.6. Also doubles as the order
+    // confirmation screen right after checkout.
+    GoRoute(
+      path: '/order/:orderId',
+      builder: (context, state) =>
+          OrderStatusScreen(orderId: state.pathParameters['orderId']!),
+    ),
+  ],
+);
+
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  // Fails with placeholder credentials until
-  // setup-instructions/02-firebase-project-setup.md is done and
-  // firebase_options.dart is updated with real values — expected for now.
-  await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
-  runApp(const ProviderScope(child: CopeiCoffeeApp()));
+  // Deliberately non-fatal AND time-bounded: ordering as a guest must keep
+  // working even when Firebase isn't configured yet (placeholder values in
+  // firebase_options.dart, pending setup-instructions/02) or is
+  // unreachable. A plain try/catch isn't enough on its own — on Flutter
+  // Web, firebase_core fetches the Firebase JS SDK from Google's CDN via a
+  // dynamic import, and when that fetch fails outright (no network, CDN
+  // unreachable), the returned Future never resolves *or* rejects; it just
+  // hangs, so `await` alone would block runApp() forever with no
+  // exception to catch. The explicit timeout forces us to give up and
+  // continue regardless. Firebase-dependent features (sign-in, profile,
+  // push) degrade to "signed out" on their own when Firebase isn't
+  // available; see authStateChangesProvider.
+  try {
+    await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform)
+        .timeout(const Duration(seconds: 8));
+  } catch (error, stackTrace) {
+    debugPrint('Firebase.initializeApp failed (expected until Step 2 of '
+        'setup-instructions/ is done): $error\n$stackTrace');
+  }
+  runApp(
+    ProviderScope(
+      // Riverpod 3's default is to silently retry a failed
+      // Future/StreamProvider with exponential backoff rather than
+      // surfacing the error — from the user's perspective that's
+      // indistinguishable from a stuck spinner (confirmed by instrumenting
+      // menuProvider: it was failing and retrying every few seconds while
+      // the UI just kept showing a loading state). For an ordering app,
+      // an immediate, visible error beats a silent retry loop, so retries
+      // are disabled app-wide; screens show their `.when(error: ...)`
+      // branch on the first failure instead.
+      retry: (retryCount, error) => null,
+      child: const CopeiCoffeeApp(),
+    ),
+  );
 }
 
 class CopeiCoffeeApp extends StatelessWidget {
@@ -25,20 +75,18 @@ class CopeiCoffeeApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return MaterialApp(
+    return MaterialApp.router(
       title: 'Copei Coffee',
       debugShowCheckedModeBanner: false,
       theme: AppTheme.light,
-      home: const HomeShell(),
+      routerConfig: _router,
     );
   }
 }
 
-/// Placeholder landing screen. Menu browsing, cart, and ordering are built
-/// out in Phase 3 (see plan.md); this exercises the Phase 2 auth wiring —
-/// sign-in/profile access from the app bar, and a one-time "join the club"
-/// prompt for signed-out users, per requirements.md's "nudge, don't gate"
-/// login policy.
+/// Home screen: the menu (Phase 3), with sign-in/profile access and a
+/// one-time "join the club" prompt for signed-out users in the app bar,
+/// per requirements.md's "nudge, don't gate" login policy (Phase 2).
 class HomeShell extends ConsumerStatefulWidget {
   const HomeShell({super.key});
 
@@ -47,15 +95,6 @@ class HomeShell extends ConsumerStatefulWidget {
 }
 
 class _HomeShellState extends ConsumerState<HomeShell> {
-  static const _categories = [
-    'Latte',
-    'Hiyodori Matcha',
-    'Mocktail',
-    'Chocolate',
-    'Favourite',
-    'Tea & Soda',
-  ];
-
   @override
   void initState() {
     super.initState();
@@ -124,18 +163,62 @@ class _HomeShellState extends ConsumerState<HomeShell> {
     ).push(MaterialPageRoute<void>(builder: (_) => const ProfileScreen()));
   }
 
+  void _openCart() {
+    Navigator.of(
+      context,
+    ).push(MaterialPageRoute<void>(builder: (_) => const CartScreen()));
+  }
+
+  void _openOrderHistory() {
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(builder: (_) => const OrderHistoryScreen()),
+    );
+  }
+
+  void _openVisitUs() {
+    Navigator.of(
+      context,
+    ).push(MaterialPageRoute<void>(builder: (_) => const VisitUsScreen()));
+  }
+
   @override
   Widget build(BuildContext context) {
     final user = ref.watch(authStateChangesProvider).value;
+    final cartCount = ref.watch(cartItemCountProvider);
 
     return Scaffold(
       appBar: AppBar(
         title: const Text('Copei Coffee'),
         actions: [
+          IconButton(
+            icon: const Icon(Icons.storefront),
+            tooltip: 'Visit Us',
+            onPressed: _openVisitUs,
+          ),
+          if (user != null)
+            IconButton(
+              icon: const Icon(Icons.receipt_long),
+              tooltip: 'Order History',
+              onPressed: _openOrderHistory,
+            ),
+          IconButton(
+            icon: Badge(
+              label: Text('$cartCount'),
+              isLabelVisible: cartCount > 0,
+              child: const Icon(Icons.shopping_cart),
+            ),
+            tooltip: 'Cart',
+            onPressed: _openCart,
+          ),
           if (user == null)
-            TextButton(
+            // Icon-only, not a text button: on common phone widths (e.g.
+            // 412px/Android), the AppBar's title + 3 actions overflowed
+            // with "Sign In" as text — confirmed by testing at that exact
+            // width. Matches the icon-only style of the other actions.
+            IconButton(
+              icon: const Icon(Icons.login),
+              tooltip: 'Sign In',
               onPressed: _openSignIn,
-              child: const Text('Sign In', style: TextStyle(color: Colors.white)),
             )
           else
             IconButton(
@@ -145,22 +228,7 @@ class _HomeShellState extends ConsumerState<HomeShell> {
             ),
         ],
       ),
-      body: ListView(
-        padding: const EdgeInsets.all(16),
-        children: [
-          Text('Menu', style: Theme.of(context).textTheme.headlineMedium),
-          const SizedBox(height: 12),
-          for (final category in _categories)
-            Card(
-              margin: const EdgeInsets.only(bottom: 12),
-              child: ListTile(
-                title: Text(category),
-                trailing: const Icon(Icons.chevron_right),
-                onTap: () {},
-              ),
-            ),
-        ],
-      ),
+      body: const MenuScreen(),
     );
   }
 }
