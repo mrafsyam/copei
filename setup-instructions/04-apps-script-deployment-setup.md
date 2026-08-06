@@ -38,6 +38,8 @@ normal, not a sign anything went wrong (see the note at the very bottom).
     *
     * Phase 1 scope: menu, order create/status, stamp accrual, reward
     * redemption, guest→member stamp conversion, HitPay webhook receiver.
+    * Phase 2 added: member registration (+ welcome voucher), profile
+    * fetch/update — needed by the Flutter app's sign-up and profile screens.
     * Everything lives in one file on purpose, so the manual "paste this into
     * the Apps Script editor" step (setup-instructions/04) stays a single
     * copy-paste instead of juggling multiple files.
@@ -63,6 +65,8 @@ normal, not a sign anything went wrong (see the note at the very bottom).
            return okResponse_(MenuService_getMenu());
          case 'orderStatus':
            return okResponse_(OrderService_getOrderStatus(e.parameter.orderId));
+         case 'member':
+           return okResponse_(MemberService_getMember(e.parameter.memberId));
          default:
            return errorResponse_('Unknown action: ' + action);
        }
@@ -86,6 +90,10 @@ normal, not a sign anything went wrong (see the note at the very bottom).
            return okResponse_(LoyaltyService_redeemReward(body));
          case 'convertGuestOrders':
            return okResponse_(LoyaltyService_convertGuestOrders(body));
+         case 'registerMember':
+           return okResponse_(MemberService_registerMember(body));
+         case 'updateMember':
+           return okResponse_(MemberService_updateMember(body));
          default:
            return errorResponse_('Unknown action: ' + body.action);
        }
@@ -221,6 +229,98 @@ normal, not a sign anything went wrong (see the note at the very bottom).
        LoyaltyService_accrueStamps_(order.memberId, Number(order.total));
      }
      return order;
+   }
+
+   // ===================== Members =====================
+
+   // Auto-enrollment + Welcome Reward, per requirements.md §3.1/§3.4: called
+   // right after Firebase sign-up succeeds. Idempotent — calling it again for
+   // an already-registered memberId just returns their existing record
+   // instead of erroring or issuing a second welcome voucher.
+   function MemberService_registerMember(body) {
+     requireApiKey_(body);
+     if (!body.memberId) throw new Error('memberId is required.');
+     var result;
+     withLock_(function () {
+       var membersSheet = getSheet_('Members');
+       var existing = findRowObjectByColumn_(membersSheet, 'memberId', body.memberId);
+       if (existing) {
+         result = {
+           memberId: existing.memberId,
+           stampBalance: Number(existing.stampBalance || 0),
+           alreadyRegistered: true,
+           welcomeVoucher: null,
+         };
+         return;
+       }
+
+       appendObjectRow_(membersSheet, {
+         memberId: body.memberId,
+         name: body.name || '',
+         email: body.email || '',
+         phone: body.phone || '',
+         joinDate: nowIso_(),
+         stampBalance: 0,
+         dob: body.dob || '',
+         preferredOutletId: body.preferredOutletId || '',
+       });
+
+       var validityDays = Number(getConfigValue_(getSheet_('LoyaltyConfig'), 'welcomeVoucherValidityDays') || 30);
+       var validUntil = new Date();
+       validUntil.setDate(validUntil.getDate() + validityDays);
+       var voucherId = newId_('vch');
+       var code = newVoucherCode_('WELCOME');
+       appendObjectRow_(getSheet_('Vouchers'), {
+         voucherId: voucherId,
+         code: code,
+         type: 'buy1free1',
+         eligibleItems: '',
+         validFrom: nowIso_(),
+         validUntil: validUntil.toISOString(),
+         targetAudience: 'new_member',
+         status: 'active',
+         memberId: body.memberId,
+         source: 'welcome',
+       });
+
+       result = {
+         memberId: body.memberId,
+         stampBalance: 0,
+         alreadyRegistered: false,
+         welcomeVoucher: { voucherId: voucherId, code: code, validUntil: validUntil.toISOString() },
+       };
+     });
+     return result;
+   }
+
+   function MemberService_getMember(memberId) {
+     if (!memberId) throw new Error('memberId is required.');
+     var row = findRowObjectByColumn_(getSheet_('Members'), 'memberId', memberId);
+     if (!row) throw new Error('Member not found: ' + memberId);
+     return {
+       memberId: row.memberId,
+       name: row.name,
+       email: row.email,
+       phone: row.phone,
+       joinDate: row.joinDate,
+       stampBalance: Number(row.stampBalance || 0),
+       dob: row.dob || null,
+       preferredOutletId: row.preferredOutletId || null,
+     };
+   }
+
+   function MemberService_updateMember(body) {
+     requireApiKey_(body);
+     if (!body.memberId) throw new Error('memberId is required.');
+     var sheet = getSheet_('Members');
+     var rowNumber = findRowNumberByColumn_(sheet, 'memberId', body.memberId);
+     if (rowNumber === -1) throw new Error('Member not found: ' + body.memberId);
+     var fields = {};
+     ['name', 'email', 'phone', 'dob', 'preferredOutletId'].forEach(function (key) {
+       if (body[key] !== undefined) fields[key] = body[key];
+     });
+     updateRowFields_(sheet, rowNumber, fields);
+     return MemberService_getMember(body.memberId);
    }
 
    // ===================== Loyalty (stamps, rewards, guest conversion) =====================

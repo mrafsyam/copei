@@ -107,20 +107,56 @@ done.
 Goal: users can sign up/log in, and every registered user is auto-enrolled
 in the Copei Coffee Club.
 
-- [ ] Integrate Firebase Auth phone number OTP sign-up/login.
-- [ ] Integrate Firebase Auth email + password sign-up/login.
+- [x] Integrate Firebase Auth phone number OTP sign-up/login. **Code
+      written** — `lib/features/auth/phone_sign_in_screen.dart`,
+      `auth_repository.dart` (`sendPhoneOtp`/`confirmPhoneOtp`).
+- [x] Integrate Firebase Auth email + password sign-up/login. **Code
+      written** — `lib/features/auth/email_sign_in_screen.dart`.
 - [ ] (Optional) Integrate Google/Apple social login via Firebase Auth.
-- [ ] Build password reset / OTP re-verification flow.
-- [ ] Build profile screen (name, phone, email, DOB, preferred outlet,
-      saved payment methods).
-- [ ] On successful registration, auto-create the user's `Members` row
-      (Copei Coffee Club enrollment) via the Apps Script API.
-- [ ] On successful registration, auto-issue the Welcome Rewards Buy 1
+      Skipped for now, as originally scoped optional.
+- [x] Build password reset / OTP re-verification flow. **Code written** —
+      email password reset via a dialog in `email_sign_in_screen.dart`;
+      phone re-verification covered by "use a different number" (re-enter
+      and resend) rather than a separate "resend code" button.
+- [x] Build profile screen (name, phone, email, DOB, preferred outlet,
+      saved payment methods). **Code written** —
+      `lib/features/auth/profile_screen.dart`. Saved payment methods shows
+      a "coming soon" placeholder — that's Phase 5 (HitPay) territory.
+- [x] On successful registration, auto-create the user's `Members` row
+      (Copei Coffee Club enrollment) via the Apps Script API. **Code
+      written** — added `MemberService_registerMember` to
+      `backend/apps_script/Code.gs` (Phase 1 file, extended), called from
+      `MemberRegistrationService` on the Flutter side.
+- [x] On successful registration, auto-issue the Welcome Rewards Buy 1
       Free 1 voucher (30-day default validity) via the `Vouchers` tab.
-- [ ] Build the login/sign-up prompt UI shown at app launch (skippable)
-      and at checkout ("Sign in to earn stamp points").
-- [ ] Wire up guest→member conversion: on signup, call the Phase 1 stamp
-      conversion endpoint using the guest phone/session ID.
+      **Code written** — same `registerMember` backend action; shown to
+      the user via a dialog after sign-up.
+- [x] Build the login/sign-up prompt UI shown at app launch (skippable).
+      **Code written** — one-time bottom sheet in `main.dart`'s
+      `HomeShell`. The "at checkout" placement doesn't exist yet since
+      there's no checkout screen until Phase 3.
+- [x] Wire up guest→member conversion: on signup, call the Phase 1 stamp
+      conversion endpoint using the guest phone/session ID. **Code
+      written** — `MemberRegistrationService` checks for a
+      `pending_guest_phone` value in `SharedPreferences` and calls
+      `convertGuestOrders` if present. Currently inert: nothing writes
+      that key yet, since guest checkout is Phase 3. That's the seam
+      Phase 3 needs to plug into.
+
+**Status**: `flutter analyze` is clean (0 errors) and `flutter build web`
+succeeds with the Firebase/Riverpod/backend wiring in place. Two things
+this could **not** verify in this sandbox:
+- **Runtime behavior against a real Firebase project.**
+  `lib/firebase_options.dart` and `lib/core/app_config.dart` contain
+  placeholder values (clearly marked `TODO-REPLACE`) because
+  `setup-instructions/02` (Firebase) and `04` (Apps Script deployment)
+  are still deferred. The app compiles but would fail at runtime with
+  these placeholders — expected until those steps are done.
+- **Android/iOS native builds**, for the same reason as Phase 0 (no
+  Android SDK / Xcode here). The Google Services Gradle plugin is wired
+  into `android/app/build.gradle.kts` and `android/settings.gradle.kts`
+  but untested — it needs the real `google-services.json` from Step 2
+  plus an actual Android build to confirm.
 
 ## Phase 3 — Menu & Ordering (Customer App)
 Goal: any user, guest or member, can browse the menu and complete a paid

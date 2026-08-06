@@ -30,6 +30,7 @@ Base URL is whatever the deployment gives you
 | `ping` (or no `action` at all) | — | health check |
 | `menu` | — | list available menu items |
 | `orderStatus` | `orderId` | look up one order's status |
+| `member` | `memberId` | fetch a member's profile + stamp balance |
 
 **POST** (JSON body with an `action` field; write actions also require
 `apiKey` matching `API_KEY`)
@@ -39,6 +40,8 @@ Base URL is whatever the deployment gives you
 | `updateOrderStatus` | move an order through Received → Preparing → Ready → Completed (for the future admin panel) |
 | `redeemReward` | spend stamps on a catalog reward, issues a voucher |
 | `convertGuestOrders` | backfill stamps for a guest order claimed within 1 hour of signup |
+| `registerMember` | auto-enrollment on sign-up: creates the `Members` row and issues the Welcome Rewards Buy 1 Free 1 voucher. Idempotent — safe to call again for an already-registered `memberId`. |
+| `updateMember` | edit profile fields (`name`, `email`, `phone`, `dob`, `preferredOutletId`) |
 
 **POST** (`?action=hitpayWebhook`, form-urlencoded — sent by HitPay
 itself, not the app)
