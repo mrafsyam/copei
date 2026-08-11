@@ -1,6 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:url_launcher/url_launcher.dart';
 
+import '../../core/api_client.dart';
+import '../../core/widgets/button_spinner.dart';
+import '../auth/auth_providers.dart';
 import 'order_models.dart';
 import 'order_providers.dart';
 
@@ -56,9 +60,17 @@ class _OrderStatusBody extends StatelessWidget {
         if (order.paymentStatus != 'Paid')
           Card(
             color: Theme.of(context).colorScheme.errorContainer,
-            child: const Padding(
-              padding: EdgeInsets.all(12),
-              child: Text('Payment pending — this order is not confirmed yet.'),
+            child: Padding(
+              padding: const EdgeInsets.all(12),
+              child: Row(
+                children: [
+                  const Expanded(
+                    child: Text('Payment pending — this order is not confirmed yet.'),
+                  ),
+                  const SizedBox(width: 8),
+                  _PayNowButton(orderId: order.orderId),
+                ],
+              ),
             ),
           ),
         const SizedBox(height: 12),
@@ -104,6 +116,55 @@ class _OrderStatusBody extends StatelessWidget {
         return 'Completed';
       case OrderStatus.unknown:
         return 'Unknown';
+    }
+  }
+}
+
+/// Handles both the first payment attempt (if the checkout-time payment
+/// link failed to open) and retrying after a failed/abandoned payment —
+/// both just create a fresh HitPay payment request for the same
+/// already-existing order, so there's no risk of a duplicate order or a
+/// double charge (see requirements.md Phase 5: "without double-charging
+/// or losing the cart").
+class _PayNowButton extends ConsumerStatefulWidget {
+  const _PayNowButton({required this.orderId});
+
+  final String orderId;
+
+  @override
+  ConsumerState<_PayNowButton> createState() => _PayNowButtonState();
+}
+
+class _PayNowButtonState extends ConsumerState<_PayNowButton> {
+  bool _isLoading = false;
+
+  @override
+  Widget build(BuildContext context) {
+    return FilledButton(
+      onPressed: _isLoading ? null : _pay,
+      child: _isLoading ? const ButtonSpinner() : const Text('Pay now'),
+    );
+  }
+
+  Future<void> _pay() async {
+    setState(() => _isLoading = true);
+    try {
+      final result = await ref
+          .read(apiClientProvider)
+          .createPayment(widget.orderId);
+      final paymentUrl = result['paymentUrl'] as String?;
+      if (paymentUrl == null) return;
+      await launchUrl(
+        Uri.parse(paymentUrl),
+        mode: LaunchMode.externalApplication,
+      );
+    } on ApiException catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(e.message)));
+    } finally {
+      if (mounted) setState(() => _isLoading = false);
     }
   }
 }

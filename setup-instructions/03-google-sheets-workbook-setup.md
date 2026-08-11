@@ -30,7 +30,7 @@ code will look for them by these exact names.
 ### B. Set up the tabs (sheets) and column headers
 
 At the bottom of the screen you'll see a tab labeled **"Sheet1"**. You're
-going to rename that one and add 5 more, so you end up with 6 tabs total.
+going to rename that one and add 6 more, so you end up with 7 tabs total.
 For each tab: right-click the tab name at the bottom → **Rename** (for the
 first one) or click the **+** button at the bottom-left to add a new tab,
 then right-click → **Rename**.
@@ -99,6 +99,18 @@ Row 1 headers, in order:
 
 ---
 
+**Tab 7 — rename to exactly: `StampTransactions`**
+
+Row 1 headers, in order:
+`txnId`, `memberId`, `type`, `amount`, `balanceAfter`, `reference`,
+`description`, `createdAt`
+
+This is a running history of every time a member earns or spends stamp
+points — you don't need to type anything into it beyond the header row;
+the app fills it in automatically.
+
+---
+
 ### C. Get the Spreadsheet ID
 
 5. Look at the web address (URL) in your browser's address bar. It will
@@ -110,7 +122,7 @@ Row 1 headers, in order:
 ## What to send back when you're done
 
 - [ ] The **Spreadsheet ID** (from step C)
-- [ ] Confirmation that all 6 tabs are named exactly as listed above
+- [ ] Confirmation that all 7 tabs are named exactly as listed above
 
 You do **not** need to share the spreadsheet with anyone else — the next
 step (Step 4) sets up the connection securely from inside the sheet

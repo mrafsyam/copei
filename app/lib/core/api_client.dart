@@ -87,7 +87,7 @@ class ApiClient {
     String? guestName,
     String? guestPhone,
     required String pickupTime,
-    double discount = 0,
+    String? voucherCode,
   }) {
     return _post({
       'action': 'createOrder',
@@ -96,7 +96,7 @@ class ApiClient {
       if (guestName != null) 'guestName': guestName,
       if (guestPhone != null) 'guestPhone': guestPhone,
       'pickupTime': pickupTime,
-      'discount': discount,
+      if (voucherCode != null) 'voucherCode': voucherCode,
     });
   }
 
@@ -107,6 +107,39 @@ class ApiClient {
   Future<List<dynamic>> getMemberOrders(String memberId) async {
     return await _getRaw({'action': 'memberOrders', 'memberId': memberId})
         as List<dynamic>;
+  }
+
+  Future<List<dynamic>> getRewards() async {
+    return await _getRaw({'action': 'rewards'}) as List<dynamic>;
+  }
+
+  Future<List<dynamic>> getMemberVouchers(String memberId) async {
+    return await _getRaw({'action': 'memberVouchers', 'memberId': memberId})
+        as List<dynamic>;
+  }
+
+  Future<List<dynamic>> getStampHistory(String memberId) async {
+    return await _getRaw({'action': 'stampHistory', 'memberId': memberId})
+        as List<dynamic>;
+  }
+
+  Future<Map<String, dynamic>> redeemReward({
+    required String memberId,
+    required String rewardId,
+  }) {
+    return _post({
+      'action': 'redeemReward',
+      'memberId': memberId,
+      'rewardId': rewardId,
+    });
+  }
+
+  Future<Map<String, dynamic>> createPayment(String orderId) {
+    return _post({'action': 'createPayment', 'orderId': orderId});
+  }
+
+  Future<Map<String, dynamic>> refundOrder(String orderId) {
+    return _post({'action': 'refundOrder', 'orderId': orderId});
   }
 
   Future<Map<String, dynamic>> _get(Map<String, String> query) async {

@@ -263,33 +263,120 @@ assumed.
 ## Phase 4 — Loyalty & Rewards (Customer App)
 Goal: members can see and use their stamps, vouchers, and rewards.
 
-- [ ] Build membership home screen (stamp count, active vouchers,
-      membership QR/barcode for in-store scanning).
-- [ ] Wire stamp accrual to fire automatically when an order is marked
+- [x] Build membership home screen (stamp count, active vouchers,
+      membership QR/barcode for in-store scanning). **Done** —
+      `lib/features/loyalty/membership_home_screen.dart`, reachable from a
+      "Copei Coffee Club" card at the top of the Profile screen. QR code
+      encodes the member's Firebase UID (via `qr_flutter`) for staff to
+      scan — the actual in-store scanning/lookup tooling is staff-side and
+      out of scope until Phase 7 (admin panel).
+- [x] Wire stamp accrual to fire automatically when an order is marked
       Paid (via the Phase 1 stamp update endpoint), for logged-in users
-      only.
-- [ ] Build rewards redemption catalog UI (reward name, stamp cost,
-      eligible items, validity).
-- [ ] Build redemption flow (select reward → stamps deducted → voucher
-      generated → apply at checkout or show in-store code/QR).
-- [ ] Build stamp/voucher transaction history screen.
-- [ ] Apply vouchers/redeemed rewards at checkout (cart-level discount
-      logic).
+      only. **Already done in Phase 1** (`OrderService_markPaid_` →
+      `LoyaltyService_accrueStamps_`, triggered by the HitPay webhook —
+      see Phase 5). Extended this phase to also log a `StampTransactions`
+      entry per accrual, and made `OrderService_markPaid_` idempotent
+      (checks `paymentStatus === 'Paid'` first) so a redelivered webhook
+      can't double-accrue — a real gap, not just a Phase 4 nicety, since
+      webhook redelivery is normal, expected behavior for most providers.
+- [x] Build rewards redemption catalog UI (reward name, stamp cost,
+      eligible items, validity). **Done** —
+      `rewards_catalog_screen.dart`, backed by a new `RewardService_getRewards`
+      / `GET ?action=rewards` endpoint.
+- [x] Build redemption flow (select reward → stamps deducted → voucher
+      generated → apply at checkout or show in-store code/QR). **Done** —
+      redemption itself reuses the Phase 1 `redeemReward` endpoint; the
+      resulting voucher code is shown as a dialog and becomes selectable
+      at checkout (see below). No separate in-store QR/code display for
+      an individual voucher yet — only the membership-level QR exists.
+- [x] Build stamp/voucher transaction history screen. **Done** —
+      `stamp_history_screen.dart`, backed by a **new `StampTransactions`
+      ledger** (7th Google Sheets tab, added to
+      `setup-instructions/03`). This wasn't free to add: the original
+      Phase 1 schema only kept a running `stampBalance`, with no
+      per-event record, so there was nothing to show a history *of*.
+      Chose a real ledger over reconstructing history from `Orders` +
+      `Vouchers` after checking — the reconstruction approach couldn't
+      recover the stamp cost of a past redemption (that field didn't
+      exist anywhere), so it would've been lossy. Nothing was deployed
+      yet, so extending the schema now was free; would've been a real
+      inconvenience post-deployment.
+- [x] Apply vouchers/redeemed rewards at checkout (cart-level discount
+      logic). **Done, and closes a known gap**: `createOrder` no longer
+      accepts a client-supplied `discount` — it takes an optional
+      `voucherCode`, which the backend validates (ownership, active
+      status, not expired, item eligibility) and prices server-side
+      (`VoucherService_applyVoucher_`) before the order is written. This
+      was flagged as a to-do since the Phase 1 backend README ("Voucher/
+      discount amounts... trusted from the caller"); now fixed. The
+      checkout screen shows a dropdown of the member's usable vouchers
+      with a live discount preview, but the **preview is only a display
+      convenience** — the server's computation is what actually applies.
+
+**Status**: `flutter analyze` clean, `flutter build web` succeeds, and
+the app was re-verified in this sandbox's Chromium (no new console
+exceptions beyond the already-understood, already-fixed Firebase CDN
+one). What this round of testing could **not** exercise: anything behind
+a real login (membership home, rewards catalog, voucher selection at
+checkout) — Firebase is still on placeholder config, so there's no way to
+actually sign in here. That code is written and type-checked but
+unverified at runtime, same status as the rest of the auth-dependent
+surface since Phase 2.
 
 ## Phase 5 — Payments
 Goal: checkout completes a real payment via HitPay and orders only
 progress once payment is confirmed.
 
-- [ ] Integrate HitPay Payment Request API to create a payment session
-      from the Apps Script backend at checkout.
-- [ ] Open HitPay's hosted checkout from Flutter (in-app webview or
-      `url_launcher`) for card/FPX/e-wallet payment.
-- [ ] Wire payment confirmation (webhook from Phase 1) to update order
-      status to "Paid" and trigger stamp accrual.
-- [ ] Handle payment failure/timeout/retry without double-charging or
-      losing the cart.
-- [ ] Build refund action in the admin panel (any order, any time) that
+- [x] Integrate HitPay Payment Request API to create a payment session
+      from the Apps Script backend at checkout. **Done** —
+      `PaymentService_createPaymentRequest` in `Code.gs`, called via a new
+      `createPayment` POST action right after `createOrder` succeeds in
+      `checkout_screen.dart`. **Unverified against a real HitPay
+      request** — same category of caveat as the Phase 1 webhook
+      signature (their docs site didn't render the field-level spec for
+      this environment's fetch tooling); flagged prominently in the code
+      comment and `backend/apps_script/README.md`.
+- [x] Open HitPay's hosted checkout from Flutter (in-app webview or
+      `url_launcher`) for card/FPX/e-wallet payment. **Done** — used
+      `url_launcher` (not a webview): works uniformly across Android,
+      iOS, and Web from one code path, whereas `webview_flutter` doesn't
+      support Flutter Web at all. Opens in the system browser / an
+      in-app browser tab depending on platform.
+- [x] Wire payment confirmation (webhook from Phase 1) to update order
+      status to "Paid" and trigger stamp accrual. **Already done in Phase
+      1** (`HitPayWebhook_handle` → `OrderService_markPaid_`) — the
+      webhook code itself didn't need Phase 5 changes, only the
+      idempotency fix noted under Phase 4.
+- [x] Handle payment failure/timeout/retry without double-charging or
+      losing the cart. **Done**: the cart is cleared once the *order* is
+      created (not once payment succeeds), and the order itself persists
+      regardless of what happens to the payment link — so an abandoned or
+      failed payment never loses the cart. A "Pay now" button on the
+      order-status screen re-creates a fresh HitPay payment request for
+      the *same* `orderId` (no new order row), so retrying can't create a
+      duplicate order or double-charge. Combined with the Phase 4
+      idempotent `markPaid_`, a redelivered or duplicate payment
+      confirmation also can't double-accrue stamps.
+- [x] Build refund action in the admin panel (any order, any time) that
       calls HitPay's refund API and updates order/payment status.
+      **Backend done, admin UI intentionally not built.** The callable
+      action (`refundOrder` → `PaymentService_refundOrder`) exists and
+      works standalone (see the curl recipe in
+      `backend/apps_script/README.md`), but Phase 7 (admin panel) hasn't
+      started, and building a one-off admin screen just for this button
+      would be scope creep ahead of that phase's actual UI. Treating the
+      backend action as "done" and the UI surface as still Phase 7's job
+      is a deliberate scoping call, not an oversight — see the README's
+      "No admin panel yet to trigger a refund from" note.
+
+**Status**: same as Phase 4 — analyze/build clean, re-verified in
+Chromium with no new exceptions, but the actual HitPay call chain
+(`createPayment` → hosted checkout → webhook → `markPaid_`) is entirely
+unverifiable without a live HitPay account and deployment, both still
+deferred. This phase is "wired and internally consistent," not
+"proven against a real payment," and the webhook signature + payment/
+refund endpoint shapes all carry the same "confirm before trusting in
+production" flag already established in Phase 1.
 
 ## Phase 6 — Notifications
 Goal: users stay informed of order and loyalty status without polling.

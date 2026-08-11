@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../../core/api_client.dart';
 import '../../core/outlet_info.dart';
@@ -11,7 +12,10 @@ import '../../core/widgets/button_spinner.dart';
 import '../auth/auth_providers.dart';
 import '../auth/member_registration_service.dart';
 import '../auth/sign_in_chooser_screen.dart';
+import '../cart/cart_models.dart';
 import '../cart/cart_providers.dart';
+import '../loyalty/loyalty_models.dart';
+import '../loyalty/loyalty_providers.dart';
 
 enum _PickupMode { asap, scheduled }
 
@@ -29,6 +33,7 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
   TimeOfDay? _scheduledTime;
   bool _isPlacingOrder = false;
   String? _errorMessage;
+  Voucher? _selectedVoucher;
 
   @override
   void dispose() {
@@ -42,6 +47,8 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
     final user = ref.watch(authStateChangesProvider).value;
     final cartLines = ref.watch(cartControllerProvider);
     final subtotal = ref.watch(cartSubtotalProvider);
+    final estimatedDiscount = _estimateDiscount(cartLines, _selectedVoucher);
+    final estimatedTotal = (subtotal - estimatedDiscount).clamp(0, double.infinity);
 
     return Scaffold(
       appBar: AppBar(title: const Text('Checkout')),
@@ -50,6 +57,10 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
         children: [
           if (user == null) _buildSignInNudge(context),
           if (user == null) _buildGuestFields() else _buildMemberInfo(user),
+          if (user != null) ...[
+            const SizedBox(height: 16),
+            _buildVoucherSelector(context, ref),
+          ],
           const SizedBox(height: 24),
           Text('Pickup time', style: Theme.of(context).textTheme.titleMedium),
           RadioListTile<_PickupMode>(
@@ -90,15 +101,26 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
               title: Text('${line.quantity}× ${line.name} (${line.variant})'),
               trailing: Text('RM${line.lineTotal.toStringAsFixed(2)}'),
             ),
+          if (estimatedDiscount > 0)
+            ListTile(
+              contentPadding: EdgeInsets.zero,
+              title: const Text('Voucher discount'),
+              trailing: Text('-RM${estimatedDiscount.toStringAsFixed(2)}'),
+            ),
           const Divider(),
           ListTile(
             contentPadding: EdgeInsets.zero,
             title: Text('Total', style: Theme.of(context).textTheme.titleMedium),
             trailing: Text(
-              'RM${subtotal.toStringAsFixed(2)}',
+              'RM${estimatedTotal.toStringAsFixed(2)}',
               style: Theme.of(context).textTheme.titleMedium,
             ),
           ),
+          if (estimatedDiscount > 0)
+            Text(
+              'Final discount is confirmed by the server when you place the order.',
+              style: Theme.of(context).textTheme.bodySmall,
+            ),
           if (_errorMessage != null) ...[
             const SizedBox(height: 12),
             Text(
@@ -166,6 +188,57 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
     );
   }
 
+  Widget _buildVoucherSelector(BuildContext context, WidgetRef ref) {
+    final vouchersAsync = ref.watch(usableVouchersProvider);
+    return vouchersAsync.when(
+      loading: () => const SizedBox.shrink(),
+      error: (error, _) => const SizedBox.shrink(),
+      data: (vouchers) {
+        if (vouchers.isEmpty) return const SizedBox.shrink();
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text('Apply a voucher', style: Theme.of(context).textTheme.titleMedium),
+            DropdownButton<Voucher?>(
+              isExpanded: true,
+              value: _selectedVoucher,
+              hint: const Text('None'),
+              items: [
+                const DropdownMenuItem<Voucher?>(value: null, child: Text('None')),
+                for (final voucher in vouchers)
+                  DropdownMenuItem<Voucher?>(
+                    value: voucher,
+                    child: Text('${voucher.displayName} (${voucher.code})'),
+                  ),
+              ],
+              onChanged: (voucher) => setState(() => _selectedVoucher = voucher),
+            ),
+          ],
+        );
+      },
+    );
+  }
+
+  /// Client-side preview matching the backend's cheapest-eligible-unit
+  /// logic (VoucherService_applyVoucher_) — the server recomputes and
+  /// enforces this authoritatively at order creation; this is only so the
+  /// displayed total isn't a surprise.
+  double _estimateDiscount(List<CartLine> lines, Voucher? voucher) {
+    if (voucher == null || lines.isEmpty) return 0;
+    final eligibleIds = voucher.eligibleItems
+        .split(',')
+        .map((s) => s.trim())
+        .where((s) => s.isNotEmpty)
+        .toSet();
+    final candidates = eligibleIds.isEmpty
+        ? lines
+        : lines.where((l) => eligibleIds.contains(l.itemId)).toList();
+    if (candidates.isEmpty) return 0;
+    return candidates
+        .map((l) => l.unitPrice + l.addOnTotal)
+        .reduce((a, b) => a < b ? a : b);
+  }
+
   Future<TimeOfDay?> _pickScheduledTime(BuildContext context) {
     final now = TimeOfDay.now();
     return showTimePicker(
@@ -225,7 +298,9 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
         guestName: user == null ? _guestNameController.text.trim() : null,
         guestPhone: user == null ? guestPhone : null,
         pickupTime: _pickupTimeValue,
+        voucherCode: _selectedVoucher?.code,
       );
+      final orderId = result['orderId'] as String;
 
       if (user == null) {
         // Activates the Phase 2 guest→member conversion seam: if this
@@ -234,16 +309,42 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
         final prefs = await SharedPreferences.getInstance();
         await prefs.setString(pendingGuestPhoneKey, guestPhone);
       }
+      if (_selectedVoucher != null) {
+        ref.invalidate(memberVouchersProvider);
+      }
 
       ref.read(cartControllerProvider.notifier).clear();
+      // The order exists in the backend regardless of what happens next —
+      // failing to open the payment link here doesn't lose the cart or
+      // duplicate the order; the order-status screen has its own "Pay
+      // now" retry that calls createPayment again.
+      await _startPayment(orderId);
       if (!mounted) return;
-      context.go('/order/${result['orderId']}');
+      context.go('/order/$orderId');
     } on ApiException catch (e) {
       setState(() => _errorMessage = e.message);
     } catch (e) {
       setState(() => _errorMessage = 'Could not place order: $e');
     } finally {
       if (mounted) setState(() => _isPlacingOrder = false);
+    }
+  }
+
+  Future<void> _startPayment(String orderId) async {
+    try {
+      final result = await ref.read(apiClientProvider).createPayment(orderId);
+      final paymentUrl = result['paymentUrl'] as String?;
+      if (paymentUrl == null) return;
+      await launchUrl(
+        Uri.parse(paymentUrl),
+        mode: LaunchMode.externalApplication,
+      );
+    } catch (_) {
+      // Payment link creation can fail independently of order creation
+      // (e.g. HITPAY_API_KEY not configured yet, pending
+      // setup-instructions/01). The order still exists and is retryable
+      // from the order-status screen, so this is deliberately swallowed
+      // rather than blocking navigation there.
     }
   }
 }

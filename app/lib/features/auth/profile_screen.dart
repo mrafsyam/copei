@@ -2,6 +2,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../loyalty/membership_home_screen.dart';
 import 'auth_providers.dart';
 import 'models.dart';
 
@@ -51,6 +52,20 @@ class _ProfileBody extends StatelessWidget {
     return ListView(
       padding: const EdgeInsets.all(16),
       children: [
+        Card(
+          child: ListTile(
+            leading: const Icon(Icons.card_giftcard),
+            title: const Text('Copei Coffee Club'),
+            subtitle: Text('${profile?.stampBalance ?? 0} stamps · vouchers · redeem rewards'),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () => Navigator.of(context).push(
+              MaterialPageRoute<void>(
+                builder: (_) => const MembershipHomeScreen(),
+              ),
+            ),
+          ),
+        ),
+        const SizedBox(height: 16),
         _ProfileField(label: 'Name', value: name),
         _ProfileField(label: 'Email', value: user.email ?? profile?.email ?? '—'),
         _ProfileField(
@@ -69,7 +84,10 @@ class _ProfileBody extends StatelessWidget {
         const SizedBox(height: 24),
         Text('Saved payment methods', style: Theme.of(context).textTheme.titleLarge),
         const SizedBox(height: 8),
-        const Text('Coming soon — see Phase 5 in plan.md.'),
+        const Text(
+          "You'll choose a payment method (card, FPX, e-wallet) on HitPay's "
+          "checkout page each time — cards aren't saved for reuse yet.",
+        ),
       ],
     );
   }

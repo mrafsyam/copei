@@ -6,14 +6,32 @@
  * redemption, guest→member stamp conversion, HitPay webhook receiver.
  * Phase 2 added: member registration (+ welcome voucher), profile
  * fetch/update — needed by the Flutter app's sign-up and profile screens.
+ * Phase 3 added: memberOrders (order history).
+ * Phase 4 added: a StampTransactions ledger (earn/redeem history),
+ * rewards catalog listing, member voucher listing, and real server-side
+ * voucher validation in createOrder (closing the "discount trusted from
+ * the caller" gap flagged since Phase 1).
+ * Phase 5 added: creating a HitPay payment request at checkout and
+ * refunding a paid order.
  * Everything lives in one file on purpose, so the manual "paste this into
  * the Apps Script editor" step (setup-instructions/04) stays a single
  * copy-paste instead of juggling multiple files.
  *
  * Required Script Properties (Project Settings → Script Properties):
- *   API_KEY      — shared secret the Flutter app sends on write requests.
- *   HITPAY_SALT  — HitPay's webhook signing salt (only needed once HitPay
- *                  is set up; the webhook branch fails cleanly without it).
+ *   API_KEY              — shared secret the Flutter app sends on writes.
+ *   HITPAY_SALT          — HitPay's webhook signing salt.
+ *   HITPAY_API_KEY       — HitPay's Business API key, for creating
+ *                          payment requests and refunds (Phase 5).
+ *   HITPAY_API_BASE_URL  — optional; defaults to
+ *                          https://api.hit-pay.com/v1 (production). Set to
+ *                          https://api.sandbox.hit-pay.com/v1 to test
+ *                          against HitPay's sandbox instead.
+ *   WEB_APP_BASE_URL     — optional; the deployed Flutter web app's base
+ *                          URL, used as HitPay's post-payment redirect
+ *                          target (e.g. https://order.copeicoffee.com).
+ *                          Falls back to this Apps Script deployment's own
+ *                          URL if unset, which works but isn't a nice page
+ *                          for a customer to land on.
  */
 
 // ===================== Routing =====================
@@ -35,6 +53,12 @@ function doGet(e) {
         return okResponse_(OrderService_getMemberOrders(e.parameter.memberId));
       case 'member':
         return okResponse_(MemberService_getMember(e.parameter.memberId));
+      case 'rewards':
+        return okResponse_(RewardService_getRewards());
+      case 'memberVouchers':
+        return okResponse_(VoucherService_getMemberVouchers(e.parameter.memberId));
+      case 'stampHistory':
+        return okResponse_(LoyaltyService_getStampHistory(e.parameter.memberId));
       default:
         return errorResponse_('Unknown action: ' + action);
     }
@@ -62,6 +86,10 @@ function doPost(e) {
         return okResponse_(MemberService_registerMember(body));
       case 'updateMember':
         return okResponse_(MemberService_updateMember(body));
+      case 'createPayment':
+        return okResponse_(PaymentService_createPaymentRequest(body));
+      case 'refundOrder':
+        return okResponse_(PaymentService_refundOrder(body));
       default:
         return errorResponse_('Unknown action: ' + body.action);
     }
@@ -127,9 +155,17 @@ function OrderService_createOrder(body) {
     };
   });
 
-  // Voucher/discount validation lands in Phase 4 — for now the caller-supplied
-  // discount is trusted as-is. Revisit before Phase 4 ships.
-  var discount = Number(body.discount || 0);
+  // Phase 4: discount is no longer trusted from the caller — a voucher
+  // code is validated server-side (ownership, active status, expiry,
+  // item eligibility) and the discount amount is computed here. Closes
+  // the gap flagged since Phase 1.
+  var discount = 0;
+  var appliedVoucher = null;
+  if (body.voucherCode) {
+    if (!body.memberId) throw new Error('Sign in to use a voucher.');
+    appliedVoucher = VoucherService_applyVoucher_(body.voucherCode, body.memberId, resolvedItems);
+    discount = appliedVoucher.discount;
+  }
   var total = Math.max(subtotal - discount, 0);
   var orderId = newOrderId_();
 
@@ -151,6 +187,10 @@ function OrderService_createOrder(body) {
     outletId: body.outletId || 'main',
     hitpayReferenceId: '',
   });
+
+  if (appliedVoucher) {
+    updateRowFields_(appliedVoucher.sheet, appliedVoucher.rowNumber, { status: 'used' });
+  }
 
   return { orderId: orderId, subtotal: subtotal, discount: discount, total: total };
 }
@@ -204,6 +244,12 @@ function OrderService_markPaid_(orderId, hitpayReferenceId, paymentMethod) {
   var sheet = getSheet_('Orders');
   var rowNumber = findRowNumberByColumn_(sheet, 'orderId', orderId);
   if (rowNumber === -1) throw new Error('Order not found for payment confirmation: ' + orderId);
+  var existing = getRowObjectByRowNumber_(sheet, rowNumber);
+  if (existing.paymentStatus === 'Paid') {
+    // Idempotent: webhook senders (HitPay included) can and do redeliver
+    // the same event. Re-processing would double-accrue stamps.
+    return existing;
+  }
   updateRowFields_(sheet, rowNumber, {
     paymentStatus: 'Paid',
     paymentMethod: paymentMethod || '',
@@ -211,7 +257,7 @@ function OrderService_markPaid_(orderId, hitpayReferenceId, paymentMethod) {
   });
   var order = getRowObjectByRowNumber_(sheet, rowNumber);
   if (order.memberId) {
-    LoyaltyService_accrueStamps_(order.memberId, Number(order.total));
+    LoyaltyService_accrueStamps_(order.memberId, Number(order.total), orderId, 'Order ' + orderId);
   }
   return order;
 }
@@ -308,21 +354,130 @@ function MemberService_updateMember(body) {
   return MemberService_getMember(body.memberId);
 }
 
+// ===================== Rewards & Vouchers =====================
+
+// Redemption catalog (Phase 4) — only what's currently redeemable.
+function RewardService_getRewards() {
+  var rows = getRowsAsObjects_(getSheet_('Rewards')).filter(function (r) {
+    return String(r.active).toUpperCase() === 'TRUE';
+  });
+  return rows.map(function (r) {
+    return {
+      rewardId: r.rewardId,
+      name: r.name,
+      stampCost: Number(r.stampCost),
+      eligibleItems: r.eligibleItems || '',
+      validityDays: Number(r.validityDays || 30),
+    };
+  });
+}
+
+// A member's vouchers (welcome + redeemed), newest first — shown on the
+// membership home screen and picked from at checkout.
+function VoucherService_getMemberVouchers(memberId) {
+  if (!memberId) throw new Error('memberId is required.');
+  var rows = getRowsAsObjects_(getSheet_('Vouchers')).filter(function (r) {
+    return r.memberId === memberId;
+  });
+  rows.sort(function (a, b) { return new Date(b.validFrom).getTime() - new Date(a.validFrom).getTime(); });
+  return rows.map(function (r) {
+    return {
+      voucherId: r.voucherId,
+      code: r.code,
+      type: r.type,
+      eligibleItems: r.eligibleItems || '',
+      validFrom: r.validFrom,
+      validUntil: r.validUntil,
+      status: r.status,
+      source: r.source,
+    };
+  });
+}
+
+// Validates a voucher code against its owner, active status, and expiry,
+// then computes the discount: the price of one unit of the cheapest
+// *eligible* line in the cart (add-ons excluded — this is "free drink"
+// semantics, not "free add-on"). `eligibleItems` empty means any item
+// qualifies (matches the welcome Buy 1 Free 1 voucher). Called from
+// OrderService_createOrder; does not itself mark the voucher used — the
+// caller does that only after the order row is successfully written, so a
+// failed order write doesn't burn the voucher.
+function VoucherService_applyVoucher_(voucherCode, memberId, resolvedItems) {
+  var sheet = getSheet_('Vouchers');
+  var rowNumber = findRowNumberByColumn_(sheet, 'code', voucherCode);
+  if (rowNumber === -1) throw new Error('Voucher not found: ' + voucherCode);
+  var voucher = getRowObjectByRowNumber_(sheet, rowNumber);
+  if (voucher.memberId !== memberId) throw new Error('This voucher does not belong to this account.');
+  if (voucher.status !== 'active') throw new Error('This voucher is ' + voucher.status + ', not active.');
+  if (new Date(voucher.validUntil).getTime() < Date.now()) throw new Error('This voucher has expired.');
+
+  var eligibleItemIds = String(voucher.eligibleItems || '')
+    .split(',')
+    .map(function (s) { return s.trim(); })
+    .filter(Boolean);
+  var candidates = eligibleItemIds.length
+    ? resolvedItems.filter(function (item) { return eligibleItemIds.indexOf(item.itemId) !== -1; })
+    : resolvedItems;
+  if (!candidates.length) throw new Error('No eligible item in the cart for this voucher.');
+
+  var cheapestUnitValue = candidates.reduce(function (min, item) {
+    var unitValue = item.lineTotal / item.quantity;
+    return unitValue < min ? unitValue : min;
+  }, Infinity);
+
+  return { discount: cheapestUnitValue, sheet: sheet, rowNumber: rowNumber };
+}
+
 // ===================== Loyalty (stamps, rewards, guest conversion) =====================
 
 // Wrapped in a lock: two orders paid at nearly the same instant for the
 // same member must not clobber each other's stamp-balance update. See
 // requirements.md §5 (Google Sheets concurrency decision).
-function LoyaltyService_accrueStamps_(memberId, amountSpent) {
+function LoyaltyService_accrueStamps_(memberId, amountSpent, reference, description) {
   withLock_(function () {
     var rate = Number(getConfigValue_(getSheet_('LoyaltyConfig'), 'stampEarnRatePerRM') || 1);
     var stampsEarned = Math.floor(amountSpent * rate);
+    if (stampsEarned <= 0) return;
     var membersSheet = getSheet_('Members');
     var rowNumber = findRowNumberByColumn_(membersSheet, 'memberId', memberId);
     if (rowNumber === -1) throw new Error('Member not found: ' + memberId);
     var member = getRowObjectByRowNumber_(membersSheet, rowNumber);
     var newBalance = Number(member.stampBalance || 0) + stampsEarned;
     updateRowFields_(membersSheet, rowNumber, { stampBalance: newBalance });
+    LoyaltyService_logTransaction_(memberId, 'earned', stampsEarned, newBalance, reference, description);
+  });
+}
+
+function LoyaltyService_logTransaction_(memberId, type, amount, balanceAfter, reference, description) {
+  appendObjectRow_(getSheet_('StampTransactions'), {
+    txnId: newId_('txn'),
+    memberId: memberId,
+    type: type,
+    amount: amount,
+    balanceAfter: balanceAfter,
+    reference: reference || '',
+    description: description || '',
+    createdAt: nowIso_(),
+  });
+}
+
+// Stamp/voucher transaction history (Phase 4) — newest first.
+function LoyaltyService_getStampHistory(memberId) {
+  if (!memberId) throw new Error('memberId is required.');
+  var rows = getRowsAsObjects_(getSheet_('StampTransactions')).filter(function (r) {
+    return r.memberId === memberId;
+  });
+  rows.sort(function (a, b) { return new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime(); });
+  return rows.map(function (r) {
+    return {
+      txnId: r.txnId,
+      type: r.type,
+      amount: Number(r.amount),
+      balanceAfter: Number(r.balanceAfter),
+      reference: r.reference,
+      description: r.description,
+      createdAt: r.createdAt,
+    };
   });
 }
 
@@ -343,7 +498,8 @@ function LoyaltyService_redeemReward(body) {
     var member = getRowObjectByRowNumber_(membersSheet, memberRowNumber);
     var balance = Number(member.stampBalance || 0);
     if (balance < stampCost) throw new Error('Not enough stamps: have ' + balance + ', need ' + stampCost);
-    updateRowFields_(membersSheet, memberRowNumber, { stampBalance: balance - stampCost });
+    var newBalance = balance - stampCost;
+    updateRowFields_(membersSheet, memberRowNumber, { stampBalance: newBalance });
 
     var validityDays = Number(reward.validityDays || 30);
     var validUntil = new Date();
@@ -363,8 +519,9 @@ function LoyaltyService_redeemReward(body) {
       memberId: body.memberId,
       source: 'redeemed',
     });
+    LoyaltyService_logTransaction_(body.memberId, 'redeemed', -stampCost, newBalance, voucherId, 'Redeemed: ' + reward.name);
 
-    result = { voucherId: voucherId, code: code, validUntil: validUntil.toISOString(), remainingStamps: balance - stampCost };
+    result = { voucherId: voucherId, code: code, validUntil: validUntil.toISOString(), remainingStamps: newBalance };
   });
   return result;
 }
@@ -388,10 +545,103 @@ function LoyaltyService_convertGuestOrders(body) {
     if (now - createdAt > windowMs) return;
     var rowNumber = idx + 2; // header occupies row 1
     updateRowFields_(ordersSheet, rowNumber, { customerType: 'member', memberId: body.memberId });
-    LoyaltyService_accrueStamps_(body.memberId, Number(row.total));
+    LoyaltyService_accrueStamps_(body.memberId, Number(row.total), row.orderId, 'Guest order converted');
     converted.push(row.orderId);
   });
   return { convertedOrderIds: converted };
+}
+
+// ===================== Payments (HitPay) =====================
+
+// Creates a HitPay Payment Request for an existing order and returns the
+// hosted checkout URL for the Flutter app to open. Payment confirmation
+// itself comes back later via the webhook (HitPayWebhook_handle), not
+// from this call — HitPay's hosted page handles the actual card/FPX/
+// e-wallet flow outside our app.
+//
+// UNVERIFIED — built from HitPay's Payment Request API field
+// documentation (endpoint, headers, field names), but the exact request
+// content-type (form-encoded, matching UrlFetchApp's default object-
+// payload behavior, vs. JSON) was not confirmed against their docs site,
+// which didn't render for this environment's fetch tooling. Confirm
+// against a real request once a live HitPay account exists — same
+// "unverified, confirm before trusting in production" status as the
+// webhook signature check above.
+function PaymentService_createPaymentRequest(body) {
+  requireApiKey_(body);
+  if (!body.orderId) throw new Error('orderId is required.');
+  var order = findRowObjectByColumn_(getSheet_('Orders'), 'orderId', body.orderId);
+  if (!order) throw new Error('Order not found: ' + body.orderId);
+  if (order.paymentStatus === 'Paid') throw new Error('This order is already paid.');
+
+  var apiKey = getConfigProperty_('HITPAY_API_KEY');
+  if (!apiKey) throw new Error('HITPAY_API_KEY is not configured in Script Properties yet.');
+  var baseUrl = getConfigProperty_('HITPAY_API_BASE_URL') || 'https://api.hit-pay.com/v1';
+  var deploymentUrl = ScriptApp.getService().getUrl();
+  var webAppBaseUrl = getConfigProperty_('WEB_APP_BASE_URL') || deploymentUrl;
+
+  var payload = {
+    amount: Number(order.total).toFixed(2),
+    currency: 'myr',
+    reference_number: order.orderId,
+    webhook: deploymentUrl + '?action=hitpayWebhook',
+    // HitPay appends its own ?reference=&status= params on top of this.
+    redirect_url: webAppBaseUrl + '/order/' + order.orderId,
+  };
+  if (order.guestName) payload.name = order.guestName;
+  if (order.guestPhone) payload.phone = order.guestPhone;
+
+  var response = UrlFetchApp.fetch(baseUrl + '/payment-requests', {
+    method: 'post',
+    headers: { 'X-BUSINESS-API-KEY': apiKey },
+    payload: payload,
+    muteHttpExceptions: true,
+  });
+  var result = JSON.parse(response.getContentText());
+  if (response.getResponseCode() >= 400) {
+    throw new Error('HitPay error creating payment: ' + (result.message || response.getContentText()));
+  }
+  return { paymentUrl: result.url, hitpayPaymentId: result.id };
+}
+
+// Refunds a paid order in full. There's no admin panel yet to put a
+// button on (that's Phase 7) — this is the callable backend half of the
+// Phase 5 refund requirement, ready for that UI once it exists, and
+// usable directly (e.g. via the testing curl recipe in this file's
+// README) in the meantime.
+//
+// UNVERIFIED — same caveat as payment creation above; the exact refund
+// endpoint path/fields are this function's best-effort match to HitPay's
+// documented conventions, not confirmed against a real call.
+function PaymentService_refundOrder(body) {
+  requireApiKey_(body);
+  if (!body.orderId) throw new Error('orderId is required.');
+  var sheet = getSheet_('Orders');
+  var rowNumber = findRowNumberByColumn_(sheet, 'orderId', body.orderId);
+  if (rowNumber === -1) throw new Error('Order not found: ' + body.orderId);
+  var order = getRowObjectByRowNumber_(sheet, rowNumber);
+  if (order.paymentStatus !== 'Paid') throw new Error('Only paid orders can be refunded.');
+  if (!order.hitpayReferenceId) throw new Error('No HitPay payment reference on this order.');
+
+  var apiKey = getConfigProperty_('HITPAY_API_KEY');
+  if (!apiKey) throw new Error('HITPAY_API_KEY is not configured in Script Properties yet.');
+  var baseUrl = getConfigProperty_('HITPAY_API_BASE_URL') || 'https://api.hit-pay.com/v1';
+
+  var response = UrlFetchApp.fetch(baseUrl + '/refund', {
+    method: 'post',
+    headers: { 'X-BUSINESS-API-KEY': apiKey },
+    payload: {
+      payment_id: order.hitpayReferenceId,
+      amount: Number(order.total).toFixed(2),
+    },
+    muteHttpExceptions: true,
+  });
+  var result = JSON.parse(response.getContentText());
+  if (response.getResponseCode() >= 400) {
+    throw new Error('HitPay error issuing refund: ' + (result.message || response.getContentText()));
+  }
+  updateRowFields_(sheet, rowNumber, { paymentStatus: 'Refunded' });
+  return { orderId: body.orderId, paymentStatus: 'Refunded' };
 }
 
 // ===================== HitPay webhook =====================
