@@ -38,25 +38,87 @@ Base URL is whatever the deployment gives you
 | `rewards` | — | list the active redemption catalog |
 | `memberVouchers` | `memberId` | list a member's vouchers (welcome + redeemed), newest first |
 | `stampHistory` | `memberId` | list a member's stamp earn/redeem transactions, newest first |
+| `notifications` | `memberId` | a member's notification feed (broadcasts + ones targeted at them), newest first |
+| `staffLookup` † | `apiKey`, `email` | bootstrapping check after a staff Firebase sign-in: is this email an active `Staff` row? |
+| `adminOrders` †† | `apiKey`, `staffEmail` | every order (guest + member), newest first, capped at 200 |
+| `adminMenu` †† | `apiKey`, `staffEmail` | every menu item including unavailable ones, full fields |
+| `adminReport` †† | `apiKey`, `staffEmail` | aggregate stats: total/paid orders, revenue, redemptions, active members |
+
+† requires `apiKey` only (can't require staff yet — that's what it's
+checking). †† requires `apiKey` **and** a `staffEmail` that's an active
+row in `Staff` (see "Admin authorization" below) — unlike every other GET
+action here, these return data for every customer at once, not just the
+caller's own record.
 
 **POST** (JSON body with an `action` field; write actions also require
-`apiKey` matching `API_KEY`)
+`apiKey` matching `API_KEY`; †† actions also require `staffEmail`)
 | action | purpose |
 |---|---|
 | `createOrder` | create a new order (guest or member). Accepts an optional `voucherCode` — validated and priced server-side (see below), replacing the old caller-supplied `discount` field. |
-| `updateOrderStatus` | move an order through Received → Preparing → Ready → Completed (for the future admin panel) |
+| `updateOrderStatus` †† | move an order through Received → Preparing → Ready → Completed; notifies the member if it belongs to one |
 | `redeemReward` | spend stamps on a catalog reward, issues a voucher, logs a `StampTransactions` entry |
 | `convertGuestOrders` | backfill stamps for a guest order claimed within 1 hour of signup |
 | `registerMember` | auto-enrollment on sign-up: creates the `Members` row and issues the Welcome Rewards Buy 1 Free 1 voucher. Idempotent — safe to call again for an already-registered `memberId`. |
 | `updateMember` | edit profile fields (`name`, `email`, `phone`, `dob`, `preferredOutletId`) |
 | `createPayment` | `{orderId}` — creates a HitPay Payment Request, returns `{paymentUrl, hitpayPaymentId}` for the app to open |
-| `refundOrder` | `{orderId}` — refunds a paid order in full via HitPay's API, sets `paymentStatus` to `Refunded` |
+| `refundOrder` †† | `{orderId}` — refunds a paid order in full via HitPay's API, sets `paymentStatus` to `Refunded` |
+| `upsertMenuItem` †† | create (no `itemId`) or update (with `itemId`) a menu item |
+| `issuePromoVoucher` †† | `{memberId, ...}` — issue a voucher directly to one member (see "Promo vouchers are member-targeted" below) |
+| `updateLoyaltyConfig` †† | `{key, value}` — upsert a `LoyaltyConfig` row (e.g. `stampEarnRatePerRM`) |
+| `upsertReward` †† | create (no `rewardId`) or update (with `rewardId`) a rewards-catalog entry |
+| `createNotification` †† | `{title, body, type?, memberId?}` — author a notification; omit `memberId` to broadcast to everyone |
 
 **POST** (`?action=hitpayWebhook`, form-urlencoded — sent by HitPay
 itself, not the app)
 Verifies the HitPay signature (see the big comment above
 `HitPayWebhook_verifySignature_` in `Code.gs`), then marks the matching
 order paid and accrues stamps if it belongs to a member.
+
+## Admin authorization
+
+Admin actions (marked †† above) go through `requireStaff_`, not just
+`requireApiKey_`: the caller must also send a `staffEmail` that's an
+`active` row in the `Staff` sheet tab. The Flutter admin panel only ever
+sends the *signed-in* staff member's own email — getting one requires a
+real Firebase sign-in first (see `AdminAuthController` in the Flutter
+app) — but the backend check itself is just a lookup, not a
+cryptographic verification that the request actually came from that
+person. Same accepted-risk model as the rest of this backend (see "No
+per-user authentication" below), just applied one notch stronger for
+admin actions specifically, since they can touch every customer's data
+at once instead of just one member's own.
+
+## Notifications: in-app feed now, real push later
+
+Phase 6 asks for push notifications on order status changes, voucher
+expiry, promotions, and stamp milestones. This backend implements the
+**storage and delivery-to-the-app** half of that — `Notifications` rows,
+written either by staff (`createNotification`) or automatically
+(`NotificationService_notifyMember_`, called from order status updates
+and stamp accrual) — and the Flutter app polls/fetches them into an
+in-app notification center. That part is real and works today with zero
+Firebase configuration.
+
+What it is *not*: an actual OS-level push alert that shows up while the
+app is closed. That needs Firebase Cloud Messaging device tokens and a
+live Firebase project — wired on the Flutter side (device token
+registration) but inert until `setup-instructions/02` is done, same
+limitation as every other Firebase-dependent feature in this app. Voucher
+expiry reminders specifically also need a daily trigger to actually fire
+on a schedule — see the comment above
+`NotificationService_checkExpiringVouchers` in `Code.gs` for the
+(manual, one-time) Apps Script Trigger setup that enables it.
+
+## Promo vouchers are member-targeted, not broadcast codes
+
+`issuePromoVoucher` issues a voucher to one specific member, not a shared
+code many people can redeem. The `Vouchers` schema and
+`VoucherService_applyVoucher_`'s ownership check were both built around
+"one voucher, one owner" from Phase 1 onward; supporting a real
+broadcast/campaign code (redeemable by anyone, tracked per-redemption)
+would need schema changes, not just a new admin form. For now, "send a
+promo to everyone" means issuing it to members one at a time (or looping
+the admin UI over a list) rather than a single shared code.
 
 ## Known limitations / TODOs
 
@@ -91,10 +153,13 @@ order paid and accrues stamps if it belongs to a member.
   match to HitPay's documented conventions (their docs site didn't render
   the refund reference page for this environment's fetch tooling) — treat
   it as needing confirmation, not as verified.
-- **No admin panel yet to trigger a refund from** — `refundOrder` is a
-  complete, callable backend action, but the UI surface for it is Phase 7
-  (admin panel), not built yet. Usable directly via the curl recipe below
-  in the meantime.
+- ~~No admin panel yet to trigger a refund from~~ — **built in Phase 7**:
+  the admin order queue screen has a refund action wired to this
+  endpoint.
+- **Voucher expiry reminders need a manual trigger setup** — see
+  "Notifications: in-app feed now, real push later" above.
+- **`issuePromoVoucher` is member-targeted only** — see "Promo vouchers
+  are member-targeted, not broadcast codes" above.
 - **Concurrency**: only stamp-balance read-modify-write sections
   (`LoyaltyService_accrueStamps_`, `LoyaltyService_redeemReward`) are
   wrapped in `LockService`. `createOrder`'s `appendRow` (including voucher
@@ -140,6 +205,26 @@ curl -X POST "https://script.google.com/macros/s/XXXX/exec" \
 curl -X POST "https://script.google.com/macros/s/XXXX/exec" \
   -H "Content-Type: text/plain" \
   -d '{"action":"refundOrder","apiKey":"...","orderId":"CP..."}'
+
+# Staff bootstrapping check (after the person's Firebase sign-in)
+curl "https://script.google.com/macros/s/XXXX/exec?action=staffLookup&apiKey=...&email=you@example.com"
+
+# Admin: order queue / menu / report (needs a row in the Staff tab)
+curl "https://script.google.com/macros/s/XXXX/exec?action=adminOrders&apiKey=...&staffEmail=you@example.com"
+curl "https://script.google.com/macros/s/XXXX/exec?action=adminReport&apiKey=...&staffEmail=you@example.com"
+
+# Admin: create/update a menu item
+curl -X POST "https://script.google.com/macros/s/XXXX/exec" \
+  -H "Content-Type: text/plain" \
+  -d '{"action":"upsertMenuItem","apiKey":"...","staffEmail":"you@example.com","category":"Latte","name":"Latte","priceIced":9.9,"priceHot":9.9}'
+
+# Admin: create a notification (omit memberId to broadcast to everyone)
+curl -X POST "https://script.google.com/macros/s/XXXX/exec" \
+  -H "Content-Type: text/plain" \
+  -d '{"action":"createNotification","apiKey":"...","staffEmail":"you@example.com","title":"New drink!","body":"Try our Hiyodori Matcha.","type":"promotion"}'
+
+# A member's notification feed
+curl "https://script.google.com/macros/s/XXXX/exec?action=notifications&memberId=abc123"
 ```
 
 Use `text/plain` as the content type from any client (including the

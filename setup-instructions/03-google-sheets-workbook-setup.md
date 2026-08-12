@@ -30,7 +30,7 @@ code will look for them by these exact names.
 ### B. Set up the tabs (sheets) and column headers
 
 At the bottom of the screen you'll see a tab labeled **"Sheet1"**. You're
-going to rename that one and add 6 more, so you end up with 7 tabs total.
+going to rename that one and add 8 more, so you end up with 9 tabs total.
 For each tab: right-click the tab name at the bottom → **Rename** (for the
 first one) or click the **+** button at the bottom-left to add a new tab,
 then right-click → **Rename**.
@@ -111,6 +111,38 @@ the app fills it in automatically.
 
 ---
 
+**Tab 8 — rename to exactly: `Staff`**
+
+Row 1 headers, in order:
+`email`, `name`, `role`, `active`
+
+This is who's allowed into the staff admin panel. After creating the
+headers, add one row per staff member who needs access — for example:
+
+| email | name | role | active |
+|---|---|---|---|
+| you@example.com | Your Name | owner | TRUE |
+
+The `email` must exactly match the email address that person will use to
+sign in (see `setup-instructions/02` for how customer/staff accounts
+work — it's the same Firebase sign-in, just checked against this list).
+Set `active` to `FALSE` (instead of deleting the row) to revoke someone's
+access later.
+
+---
+
+**Tab 9 — rename to exactly: `Notifications`**
+
+Row 1 headers, in order:
+`notificationId`, `title`, `body`, `type`, `targetAudience`, `createdAt`
+
+Like `StampTransactions`, you don't need to type anything into this one —
+it's filled in automatically, both by the app (order status updates,
+stamp milestones) and by staff using the admin panel's "Send
+Notification" screen.
+
+---
+
 ### C. Get the Spreadsheet ID
 
 5. Look at the web address (URL) in your browser's address bar. It will
@@ -122,7 +154,9 @@ the app fills it in automatically.
 ## What to send back when you're done
 
 - [ ] The **Spreadsheet ID** (from step C)
-- [ ] Confirmation that all 7 tabs are named exactly as listed above
+- [ ] Confirmation that all 9 tabs are named exactly as listed above
+- [ ] Confirmation of who's listed in the `Staff` tab (needed so I know
+      whose sign-in to test the admin panel with)
 
 You do **not** need to share the spreadsheet with anyone else — the next
 step (Step 4) sets up the connection securely from inside the sheet

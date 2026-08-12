@@ -47,6 +47,13 @@ normal, not a sign anything went wrong (see the note at the very bottom).
     * the caller" gap flagged since Phase 1).
     * Phase 5 added: creating a HitPay payment request at checkout and
     * refunding a paid order.
+    * Phase 6 added: an in-app Notifications feed (member-facing list +
+    * admin-authored broadcasts) — the real, testable half of "push
+    * notifications"; see NotificationService below for why.
+    * Phase 7 added: the admin panel's backend half — a Staff tab +
+    * requireStaff_ authorization, order queue (adminOrders), menu CRUD,
+    * targeted promo voucher issuance, loyalty config editing, reward CRUD,
+    * basic reporting, and notification authoring.
     * Everything lives in one file on purpose, so the manual "paste this into
     * the Apps Script editor" step (setup-instructions/04) stays a single
     * copy-paste instead of juggling multiple files.
@@ -93,6 +100,21 @@ normal, not a sign anything went wrong (see the note at the very bottom).
            return okResponse_(VoucherService_getMemberVouchers(e.parameter.memberId));
          case 'stampHistory':
            return okResponse_(LoyaltyService_getStampHistory(e.parameter.memberId));
+         case 'notifications':
+           return okResponse_(NotificationService_getForMember(e.parameter.memberId));
+         // ---- Admin (Phase 7): sensitive, gated beyond the plain apiKey ----
+         case 'staffLookup':
+           requireApiKeyFromParams_(e.parameter);
+           return okResponse_(StaffService_lookup(e.parameter.email));
+         case 'adminOrders':
+           requireStaffFromParams_(e.parameter);
+           return okResponse_(OrderService_getAllOrders());
+         case 'adminMenu':
+           requireStaffFromParams_(e.parameter);
+           return okResponse_(MenuService_getAllMenuItems());
+         case 'adminReport':
+           requireStaffFromParams_(e.parameter);
+           return okResponse_(AdminService_getReport());
          default:
            return errorResponse_('Unknown action: ' + action);
        }
@@ -111,6 +133,7 @@ normal, not a sign anything went wrong (see the note at the very bottom).
          case 'createOrder':
            return okResponse_(OrderService_createOrder(body));
          case 'updateOrderStatus':
+           requireStaff_(body);
            return okResponse_(OrderService_updateOrderStatus(body));
          case 'redeemReward':
            return okResponse_(LoyaltyService_redeemReward(body));
@@ -123,7 +146,24 @@ normal, not a sign anything went wrong (see the note at the very bottom).
          case 'createPayment':
            return okResponse_(PaymentService_createPaymentRequest(body));
          case 'refundOrder':
+           requireStaff_(body);
            return okResponse_(PaymentService_refundOrder(body));
+         // ---- Admin (Phase 7) ----
+         case 'upsertMenuItem':
+           requireStaff_(body);
+           return okResponse_(MenuService_upsertMenuItem(body));
+         case 'issuePromoVoucher':
+           requireStaff_(body);
+           return okResponse_(VoucherService_issuePromoVoucher(body));
+         case 'updateLoyaltyConfig':
+           requireStaff_(body);
+           return okResponse_(LoyaltyConfigService_update(body));
+         case 'upsertReward':
+           requireStaff_(body);
+           return okResponse_(RewardService_upsertReward(body));
+         case 'createNotification':
+           requireStaff_(body);
+           return okResponse_(NotificationService_create(body));
          default:
            return errorResponse_('Unknown action: ' + body.action);
        }
@@ -151,6 +191,54 @@ normal, not a sign anything went wrong (see the note at the very bottom).
          badge: r.badge || null,
        };
      });
+   }
+
+   // Admin menu management (Phase 7): every item, including unavailable
+   // ones, with its raw row data (not the trimmed customer-facing shape
+   // above) so the admin UI can edit every field.
+   function MenuService_getAllMenuItems() {
+     var items = getRowsAsObjects_(getSheet_('MenuItems'));
+     items.sort(function (a, b) { return Number(a.sortOrder || 0) - Number(b.sortOrder || 0); });
+     return items.map(function (r) {
+       return {
+         itemId: r.itemId,
+         category: r.category,
+         name: r.name,
+         description: r.description,
+         priceIced: r.priceIced === '' ? null : Number(r.priceIced),
+         priceHot: r.priceHot === '' ? null : Number(r.priceHot),
+         badge: r.badge || null,
+         available: String(r.available).toUpperCase() === 'TRUE',
+         sortOrder: Number(r.sortOrder || 0),
+       };
+     });
+   }
+
+   // Create (no itemId) or update (existing itemId) a menu item.
+   function MenuService_upsertMenuItem(body) {
+     if (!body.name || !body.category) throw new Error('name and category are required.');
+     var sheet = getSheet_('MenuItems');
+     var itemId = body.itemId;
+     var fields = {
+       category: body.category,
+       name: body.name,
+       description: body.description || '',
+       priceIced: body.priceIced === null || body.priceIced === undefined ? '' : Number(body.priceIced),
+       priceHot: body.priceHot === null || body.priceHot === undefined ? '' : Number(body.priceHot),
+       badge: body.badge || '',
+       available: body.available === false ? 'FALSE' : 'TRUE',
+       sortOrder: Number(body.sortOrder || 0),
+     };
+
+     if (itemId) {
+       var rowNumber = findRowNumberByColumn_(sheet, 'itemId', itemId);
+       if (rowNumber === -1) throw new Error('Menu item not found: ' + itemId);
+       updateRowFields_(sheet, rowNumber, fields);
+     } else {
+       itemId = newId_('item');
+       appendObjectRow_(sheet, Object.assign({ itemId: itemId }, fields));
+     }
+     return Object.assign({ itemId: itemId }, fields);
    }
 
    // ===================== Orders =====================
@@ -248,6 +336,25 @@ normal, not a sign anything went wrong (see the note at the very bottom).
      return rows.map(OrderService_toSummary_);
    }
 
+   // Admin order queue (Phase 7): every order (guest + member), most recent
+   // first, capped at 200 rows so the payload stays reasonable as Orders
+   // grows — the queue only needs recent/active orders in practice, not the
+   // full history.
+   function OrderService_getAllOrders() {
+     var rows = getRowsAsObjects_(getSheet_('Orders'));
+     rows.sort(function (a, b) {
+       return new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime();
+     });
+     return rows.slice(0, 200).map(function (row) {
+       var summary = OrderService_toSummary_(row);
+       summary.customerType = row.customerType;
+       summary.customerName = row.customerType === 'guest' ? row.guestName : '';
+       summary.customerPhone = row.guestPhone || '';
+       summary.memberId = row.memberId || '';
+       return summary;
+     });
+   }
+
    function OrderService_toSummary_(row) {
      return {
        orderId: row.orderId,
@@ -263,12 +370,23 @@ normal, not a sign anything went wrong (see the note at the very bottom).
    // Used by the future admin panel (Phase 7) to move an order through
    // Received → Preparing → Ready → Completed.
    function OrderService_updateOrderStatus(body) {
-     requireApiKey_(body);
      if (!body.orderId || !body.orderStatus) throw new Error('orderId and orderStatus are required.');
      var sheet = getSheet_('Orders');
      var rowNumber = findRowNumberByColumn_(sheet, 'orderId', body.orderId);
      if (rowNumber === -1) throw new Error('Order not found: ' + body.orderId);
      updateRowFields_(sheet, rowNumber, { orderStatus: body.orderStatus });
+     var order = getRowObjectByRowNumber_(sheet, rowNumber);
+     if (order.memberId) {
+       // Phase 6: "push notification on each order status change" — this is
+       // the in-app feed half; see the Notifications section header comment
+       // for why that's the part that actually works right now.
+       NotificationService_notifyMember_(
+         order.memberId,
+         'Order ' + order.orderId,
+         'Your order is now ' + body.orderStatus + '.',
+         'order_status'
+       );
+     }
      return { orderId: body.orderId, orderStatus: body.orderStatus };
    }
 
@@ -406,6 +524,33 @@ normal, not a sign anything went wrong (see the note at the very bottom).
      });
    }
 
+   // Admin reward CRUD (Phase 7). Create (no rewardId) or update (existing
+   // rewardId) a catalog entry.
+   function RewardService_upsertReward(body) {
+     if (!body.name || body.stampCost === undefined) {
+       throw new Error('name and stampCost are required.');
+     }
+     var sheet = getSheet_('Rewards');
+     var rewardId = body.rewardId;
+     var fields = {
+       name: body.name,
+       stampCost: Number(body.stampCost),
+       eligibleItems: body.eligibleItems || '',
+       validityDays: Number(body.validityDays || 30),
+       active: body.active === false ? 'FALSE' : 'TRUE',
+     };
+
+     if (rewardId) {
+       var rowNumber = findRowNumberByColumn_(sheet, 'rewardId', rewardId);
+       if (rowNumber === -1) throw new Error('Reward not found: ' + rewardId);
+       updateRowFields_(sheet, rowNumber, fields);
+     } else {
+       rewardId = newId_('rwd');
+       appendObjectRow_(sheet, Object.assign({ rewardId: rewardId }, fields));
+     }
+     return Object.assign({ rewardId: rewardId }, fields);
+   }
+
    // A member's vouchers (welcome + redeemed), newest first — shown on the
    // membership home screen and picked from at checkout.
    function VoucherService_getMemberVouchers(memberId) {
@@ -462,6 +607,43 @@ normal, not a sign anything went wrong (see the note at the very bottom).
      return { discount: cheapestUnitValue, sheet: sheet, rowNumber: rowNumber };
    }
 
+   // Admin promo voucher issuance (Phase 7): staff issues a voucher directly
+   // to one member — the "Promotions" admin screen. Deliberately
+   // member-targeted, not a broadcast/campaign-wide code: the Vouchers
+   // schema (and VoucherService_applyVoucher_'s ownership check above) was
+   // built around one voucher belonging to exactly one member, and widening
+   // that to "any member can redeem this shared code once" would need
+   // tracking per-member redemption state separately — a real schema/logic
+   // change, not just a new admin form. Scoped out for now; issuing to
+   // members one at a time (or in a loop from the admin UI) covers the
+   // "create a promo voucher" need without it.
+   function VoucherService_issuePromoVoucher(body) {
+     if (!body.memberId) throw new Error('memberId is required.');
+     var member = findRowObjectByColumn_(getSheet_('Members'), 'memberId', body.memberId);
+     if (!member) throw new Error('Member not found: ' + body.memberId);
+
+     var validityDays = Number(body.validityDays || 30);
+     var validUntil = new Date();
+     validUntil.setDate(validUntil.getDate() + validityDays);
+
+     var voucherId = newId_('vch');
+     var code = newVoucherCode_('PROMO');
+     appendObjectRow_(getSheet_('Vouchers'), {
+       voucherId: voucherId,
+       code: code,
+       type: body.type || 'promo',
+       eligibleItems: body.eligibleItems || '',
+       validFrom: nowIso_(),
+       validUntil: validUntil.toISOString(),
+       targetAudience: 'promo',
+       status: 'active',
+       memberId: body.memberId,
+       source: 'promo',
+     });
+
+     return { voucherId: voucherId, code: code, validUntil: validUntil.toISOString() };
+   }
+
    // ===================== Loyalty (stamps, rewards, guest conversion) =====================
 
    // Wrapped in a lock: two orders paid at nearly the same instant for the
@@ -479,6 +661,22 @@ normal, not a sign anything went wrong (see the note at the very bottom).
        var newBalance = Number(member.stampBalance || 0) + stampsEarned;
        updateRowFields_(membersSheet, rowNumber, { stampBalance: newBalance });
        LoyaltyService_logTransaction_(memberId, 'earned', stampsEarned, newBalance, reference, description);
+
+       // Phase 6: "push notification on stamp milestones" — every 50 stamps.
+       // Compares before/after rather than newBalance % 50 === 0 so a jump
+       // that crosses a milestone in one order (e.g. 45 -> 60) still fires,
+       // instead of only exact hits.
+       var milestoneSize = 50;
+       var previousMilestones = Math.floor(Number(member.stampBalance || 0) / milestoneSize);
+       var currentMilestones = Math.floor(newBalance / milestoneSize);
+       if (currentMilestones > previousMilestones) {
+         NotificationService_notifyMember_(
+           memberId,
+           'Milestone reached!',
+           "You've earned " + (currentMilestones * milestoneSize) + ' stamps. Check the rewards catalog!',
+           'stamp_milestone'
+         );
+       }
      });
    }
 
@@ -583,6 +781,162 @@ normal, not a sign anything went wrong (see the note at the very bottom).
        converted.push(row.orderId);
      });
      return { convertedOrderIds: converted };
+   }
+
+   // Admin loyalty settings (Phase 7): upsert a single key in LoyaltyConfig
+   // (e.g. stampEarnRatePerRM, welcomeVoucherValidityDays). Creates the row
+   // if the key doesn't exist yet, so this also works for adding brand-new
+   // config keys later without a manual sheet edit.
+   function LoyaltyConfigService_update(body) {
+     if (!body.key) throw new Error('key is required.');
+     var sheet = getSheet_('LoyaltyConfig');
+     var rowNumber = findRowNumberByColumn_(sheet, 'key', body.key);
+     if (rowNumber === -1) {
+       appendObjectRow_(sheet, { key: body.key, value: body.value, description: body.description || '' });
+     } else {
+       var fields = { value: body.value };
+       if (body.description !== undefined) fields.description = body.description;
+       updateRowFields_(sheet, rowNumber, fields);
+     }
+     return { key: body.key, value: body.value };
+   }
+
+   // ===================== Staff (Phase 7) =====================
+
+   // Bootstrapping check: called right after a staff member signs in via
+   // Firebase, before we know whether they're actually staff — so this only
+   // needs the app's apiKey (requireApiKeyFromParams_), not requireStaff_
+   // (which would be circular here). See AdminAuthController on the Flutter
+   // side for the full flow.
+   function StaffService_lookup(email) {
+     if (!email) throw new Error('email is required.');
+     var staff = findRowObjectByColumn_(getSheet_('Staff'), 'email', email);
+     if (!staff || String(staff.active).toUpperCase() !== 'TRUE') {
+       throw new Error('Not an active staff account: ' + email);
+     }
+     return { email: staff.email, name: staff.name, role: staff.role };
+   }
+
+   // ===================== Reporting (Phase 7) =====================
+
+   // Basic aggregate stats for the admin dashboard. Deliberately simple
+   // (full-table scans, computed on every call) — fine at this app's single-
+   // outlet scale (see requirements.md's concurrency/scale notes); a real
+   // analytics need would call for pre-aggregation instead of recomputing
+   // from raw rows each time.
+   function AdminService_getReport() {
+     var orders = getRowsAsObjects_(getSheet_('Orders'));
+     var paidOrders = orders.filter(function (o) { return o.paymentStatus === 'Paid'; });
+     var totalRevenue = paidOrders.reduce(function (sum, o) { return sum + Number(o.total || 0); }, 0);
+
+     var vouchers = getRowsAsObjects_(getSheet_('Vouchers'));
+     var redemptions = vouchers.filter(function (v) { return v.status === 'used' || v.source === 'redeemed'; }).length;
+
+     var members = getRowsAsObjects_(getSheet_('Members'));
+
+     return {
+       totalOrders: orders.length,
+       paidOrders: paidOrders.length,
+       totalRevenue: totalRevenue,
+       redemptions: redemptions,
+       activeMembers: members.length,
+       generatedAt: nowIso_(),
+     };
+   }
+
+   // ===================== Notifications (Phase 6 + 7) =====================
+
+   // This is the *real, testable* half of "push notifications": a
+   // backend-stored feed the app pulls (GET notifications), authored either
+   // by the system (order status, voucher expiry, stamp milestones — see
+   // NotificationService_notifyOrderStatus_ etc. called from other services)
+   // or by staff via the admin panel (createNotification). It works fully
+   // today, without any Firebase config.
+   //
+   // True OS-level push (an alert while the app isn't open) additionally
+   // needs FCM device tokens and a real Firebase project to deliver through
+   // — that part is wired on the Flutter side (see
+   // lib/features/notifications/push_registration.dart) but is inert until
+   // setup-instructions/02 is done, same as every other Firebase-dependent
+   // feature in this app. This feed doesn't wait on that.
+   function NotificationService_create(body) {
+     if (!body.title || !body.body) throw new Error('title and body are required.');
+     var targetAudience = body.memberId ? body.memberId : 'all';
+     var notificationId = newId_('ntf');
+     appendObjectRow_(getSheet_('Notifications'), {
+       notificationId: notificationId,
+       title: body.title,
+       body: body.body,
+       type: body.type || 'promotion',
+       targetAudience: targetAudience,
+       createdAt: nowIso_(),
+     });
+     return { notificationId: notificationId, targetAudience: targetAudience };
+   }
+
+   // Internal helper other services call to raise a system notification for
+   // one member (order status changes, voucher expiry reminders, stamp
+   // milestones) — same storage as admin-authored ones, just always
+   // targeted at a single memberId rather than 'all'.
+   function NotificationService_notifyMember_(memberId, title, body, type) {
+     appendObjectRow_(getSheet_('Notifications'), {
+       notificationId: newId_('ntf'),
+       title: title,
+       body: body,
+       type: type,
+       targetAudience: memberId,
+       createdAt: nowIso_(),
+     });
+   }
+
+   // A member's feed: broadcasts targeted at 'all' plus anything targeted
+   // specifically at them, newest first.
+   function NotificationService_getForMember(memberId) {
+     if (!memberId) throw new Error('memberId is required.');
+     var rows = getRowsAsObjects_(getSheet_('Notifications')).filter(function (r) {
+       return r.targetAudience === 'all' || r.targetAudience === memberId;
+     });
+     rows.sort(function (a, b) { return new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime(); });
+     return rows.map(function (r) {
+       return {
+         notificationId: r.notificationId,
+         title: r.title,
+         body: r.body,
+         type: r.type,
+         createdAt: r.createdAt,
+       };
+     });
+   }
+
+   // Phase 6: "push notification reminders for voucher/reward expiry."
+   // Not wired to run automatically — Apps Script only runs code on a
+   // request or a time-based trigger, and this project hasn't added one
+   // (that's a manual step: open this project in the Apps Script editor,
+   // go to Triggers (clock icon), add a time-driven trigger calling this
+   // function daily). Callable directly in the meantime, e.g. from the
+   // Apps Script editor's "Run" button for a manual check.
+   function NotificationService_checkExpiringVouchers() {
+     // No de-duplication: running this daily would re-notify the same
+     // voucher on each of its last 3 days, since Notifications rows don't
+     // track "already reminded for X." Acceptable for a manual/occasional
+     // check; would need a small schema addition (e.g. a reminded flag on
+     // the voucher row) before wiring this to a real daily trigger.
+     var reminderWindowMs = 3 * 24 * 60 * 60 * 1000; // 3 days
+     var now = Date.now();
+     var vouchers = getRowsAsObjects_(getSheet_('Vouchers')).filter(function (v) {
+       if (v.status !== 'active' || !v.memberId) return false;
+       var msUntilExpiry = new Date(v.validUntil).getTime() - now;
+       return msUntilExpiry > 0 && msUntilExpiry <= reminderWindowMs;
+     });
+     vouchers.forEach(function (v) {
+       NotificationService_notifyMember_(
+         v.memberId,
+         'Voucher expiring soon',
+         'Your voucher ' + v.code + ' expires on ' + new Date(v.validUntil).toDateString() + '.',
+         'voucher_expiry'
+       );
+     });
+     return { remindersSent: vouchers.length };
    }
 
    // ===================== Payments (HitPay) =====================
@@ -733,6 +1087,41 @@ normal, not a sign anything went wrong (see the note at the very bottom).
      var expected = getConfigProperty_('API_KEY');
      if (!expected) throw new Error('API_KEY is not configured in Script Properties.');
      if (!body || body.apiKey !== expected) throw new Error('Invalid or missing apiKey.');
+   }
+
+   // GET actions only receive e.parameter, not a JSON body — this adapts it
+   // into the shape requireApiKey_/requireStaff_ expect so the same checks
+   // work for both. GET admin actions (e.g. adminOrders) need this: unlike
+   // the rest of this file's read endpoints, they return data for *every*
+   // customer at once (order PII, aggregate revenue), not just the caller's
+   // own record, so leaving them open like `menu` or `memberOrders` would be
+   // a real information-disclosure gap, not just the accepted "shared apiKey"
+   // risk documented elsewhere.
+   function requireApiKeyFromParams_(params) {
+     requireApiKey_({ apiKey: params.apiKey });
+   }
+
+   function requireStaffFromParams_(params) {
+     requireStaff_({ apiKey: params.apiKey, staffEmail: params.staffEmail });
+   }
+
+   // Stronger than requireApiKey_ alone: also checks the caller-supplied
+   // staffEmail against the Staff tab. Still not cryptographic per-user
+   // auth (nothing stops a client from sending someone else's staffEmail
+   // alongside a valid apiKey) — same accepted-risk model as the rest of
+   // this backend's "shared secret, not per-user tokens" design (see
+   // backend/apps_script/README.md) — but it's a meaningfully higher bar
+   // than the plain apiKey check for admin actions specifically, since the
+   // Flutter admin UI only ever sends the *signed-in* staff member's own
+   // email (see AdminAuthController), and getting it requires having
+   // already passed a real Firebase sign-in.
+   function requireStaff_(body) {
+     requireApiKey_(body);
+     if (!body || !body.staffEmail) throw new Error('staffEmail is required.');
+     var staff = findRowObjectByColumn_(getSheet_('Staff'), 'email', body.staffEmail);
+     if (!staff || String(staff.active).toUpperCase() !== 'TRUE') {
+       throw new Error('Not authorized: ' + body.staffEmail + ' is not an active staff member.');
+     }
    }
 
    function getSheet_(name) {
