@@ -81,6 +81,12 @@ function doGet(e) {
       case 'adminReport':
         requireStaffFromParams_(e.parameter);
         return okResponse_(AdminService_getReport());
+      case 'adminLoyaltyConfig':
+        requireStaffFromParams_(e.parameter);
+        return okResponse_(LoyaltyConfigService_getAll());
+      case 'adminRewards':
+        requireStaffFromParams_(e.parameter);
+        return okResponse_(RewardService_getAllRewards());
       default:
         return errorResponse_('Unknown action: ' + action);
     }
@@ -490,6 +496,22 @@ function RewardService_getRewards() {
   });
 }
 
+// All Rewards rows, including inactive ones (Phase 7 admin screen needs
+// to show/edit inactive rewards too, unlike the customer-facing catalog
+// above which only shows redeemable ones).
+function RewardService_getAllRewards() {
+  return getRowsAsObjects_(getSheet_('Rewards')).map(function (r) {
+    return {
+      rewardId: r.rewardId,
+      name: r.name,
+      stampCost: Number(r.stampCost),
+      eligibleItems: r.eligibleItems || '',
+      validityDays: Number(r.validityDays || 30),
+      active: String(r.active).toUpperCase() === 'TRUE',
+    };
+  });
+}
+
 // Admin reward CRUD (Phase 7). Create (no rewardId) or update (existing
 // rewardId) a catalog entry.
 function RewardService_upsertReward(body) {
@@ -753,6 +775,13 @@ function LoyaltyService_convertGuestOrders(body) {
 // (e.g. stampEarnRatePerRM, welcomeVoucherValidityDays). Creates the row
 // if the key doesn't exist yet, so this also works for adding brand-new
 // config keys later without a manual sheet edit.
+// All LoyaltyConfig rows as-is (Phase 7 admin screen needs the current
+// values to prefill its form; the customer-facing app never reads this
+// directly, it calls getConfigValue_ internally instead).
+function LoyaltyConfigService_getAll() {
+  return getRowsAsObjects_(getSheet_('LoyaltyConfig'));
+}
+
 function LoyaltyConfigService_update(body) {
   if (!body.key) throw new Error('key is required.');
   var sheet = getSheet_('LoyaltyConfig');

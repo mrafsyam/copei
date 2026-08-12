@@ -74,9 +74,9 @@ normal, not a sign anything went wrong (see the note at the very bottom).
     *                          URL if unset, which works but isn't a nice page
     *                          for a customer to land on.
     */
-
+   
    // ===================== Routing =====================
-
+   
    function doGet(e) {
      try {
        var action = e.parameter.action;
@@ -115,6 +115,12 @@ normal, not a sign anything went wrong (see the note at the very bottom).
          case 'adminReport':
            requireStaffFromParams_(e.parameter);
            return okResponse_(AdminService_getReport());
+         case 'adminLoyaltyConfig':
+           requireStaffFromParams_(e.parameter);
+           return okResponse_(LoyaltyConfigService_getAll());
+         case 'adminRewards':
+           requireStaffFromParams_(e.parameter);
+           return okResponse_(RewardService_getAllRewards());
          default:
            return errorResponse_('Unknown action: ' + action);
        }
@@ -122,7 +128,7 @@ normal, not a sign anything went wrong (see the note at the very bottom).
        return errorResponse_(err.message);
      }
    }
-
+   
    function doPost(e) {
      try {
        if (e.parameter.action === 'hitpayWebhook') {
@@ -171,9 +177,9 @@ normal, not a sign anything went wrong (see the note at the very bottom).
        return errorResponse_(err.message);
      }
    }
-
+   
    // ===================== Menu =====================
-
+   
    function MenuService_getMenu() {
      var sheet = getSheet_('MenuItems');
      var items = getRowsAsObjects_(sheet).filter(function (r) {
@@ -192,7 +198,7 @@ normal, not a sign anything went wrong (see the note at the very bottom).
        };
      });
    }
-
+   
    // Admin menu management (Phase 7): every item, including unavailable
    // ones, with its raw row data (not the trimmed customer-facing shape
    // above) so the admin UI can edit every field.
@@ -213,7 +219,7 @@ normal, not a sign anything went wrong (see the note at the very bottom).
        };
      });
    }
-
+   
    // Create (no itemId) or update (existing itemId) a menu item.
    function MenuService_upsertMenuItem(body) {
      if (!body.name || !body.category) throw new Error('name and category are required.');
@@ -229,7 +235,7 @@ normal, not a sign anything went wrong (see the note at the very bottom).
        available: body.available === false ? 'FALSE' : 'TRUE',
        sortOrder: Number(body.sortOrder || 0),
      };
-
+   
      if (itemId) {
        var rowNumber = findRowNumberByColumn_(sheet, 'itemId', itemId);
        if (rowNumber === -1) throw new Error('Menu item not found: ' + itemId);
@@ -240,9 +246,9 @@ normal, not a sign anything went wrong (see the note at the very bottom).
      }
      return Object.assign({ itemId: itemId }, fields);
    }
-
+   
    // ===================== Orders =====================
-
+   
    function OrderService_createOrder(body) {
      requireApiKey_(body);
      var items = body.items;
@@ -251,7 +257,7 @@ normal, not a sign anything went wrong (see the note at the very bottom).
      if (customerType === 'guest' && !body.guestPhone) {
        throw new Error('guestPhone is required for guest orders.');
      }
-
+   
      var menuById = keyBy_(getRowsAsObjects_(getSheet_('MenuItems')), 'itemId');
      var subtotal = 0;
      var resolvedItems = items.map(function (line) {
@@ -276,7 +282,7 @@ normal, not a sign anything went wrong (see the note at the very bottom).
          lineTotal: lineTotal,
        };
      });
-
+   
      // Phase 4: discount is no longer trusted from the caller — a voucher
      // code is validated server-side (ownership, active status, expiry,
      // item eligibility) and the discount amount is computed here. Closes
@@ -290,7 +296,7 @@ normal, not a sign anything went wrong (see the note at the very bottom).
      }
      var total = Math.max(subtotal - discount, 0);
      var orderId = newOrderId_();
-
+   
      appendObjectRow_(getSheet_('Orders'), {
        orderId: orderId,
        createdAt: nowIso_(),
@@ -309,21 +315,21 @@ normal, not a sign anything went wrong (see the note at the very bottom).
        outletId: body.outletId || 'main',
        hitpayReferenceId: '',
      });
-
+   
      if (appliedVoucher) {
        updateRowFields_(appliedVoucher.sheet, appliedVoucher.rowNumber, { status: 'used' });
      }
-
+   
      return { orderId: orderId, subtotal: subtotal, discount: discount, total: total };
    }
-
+   
    function OrderService_getOrderStatus(orderId) {
      if (!orderId) throw new Error('orderId is required.');
      var row = findRowObjectByColumn_(getSheet_('Orders'), 'orderId', orderId);
      if (!row) throw new Error('Order not found: ' + orderId);
      return OrderService_toSummary_(row);
    }
-
+   
    // Order history (Phase 3, members only) — newest first.
    function OrderService_getMemberOrders(memberId) {
      if (!memberId) throw new Error('memberId is required.');
@@ -335,7 +341,7 @@ normal, not a sign anything went wrong (see the note at the very bottom).
      });
      return rows.map(OrderService_toSummary_);
    }
-
+   
    // Admin order queue (Phase 7): every order (guest + member), most recent
    // first, capped at 200 rows so the payload stays reasonable as Orders
    // grows — the queue only needs recent/active orders in practice, not the
@@ -354,7 +360,7 @@ normal, not a sign anything went wrong (see the note at the very bottom).
        return summary;
      });
    }
-
+   
    function OrderService_toSummary_(row) {
      return {
        orderId: row.orderId,
@@ -366,7 +372,7 @@ normal, not a sign anything went wrong (see the note at the very bottom).
        items: JSON.parse(row.items || '[]'),
      };
    }
-
+   
    // Used by the future admin panel (Phase 7) to move an order through
    // Received → Preparing → Ready → Completed.
    function OrderService_updateOrderStatus(body) {
@@ -389,7 +395,7 @@ normal, not a sign anything went wrong (see the note at the very bottom).
      }
      return { orderId: body.orderId, orderStatus: body.orderStatus };
    }
-
+   
    // Called by the HitPay webhook once a payment is confirmed. Not exposed as
    // a doPost action directly — only ever triggered server-side.
    function OrderService_markPaid_(orderId, hitpayReferenceId, paymentMethod) {
@@ -413,9 +419,9 @@ normal, not a sign anything went wrong (see the note at the very bottom).
      }
      return order;
    }
-
+   
    // ===================== Members =====================
-
+   
    // Auto-enrollment + Welcome Reward, per requirements.md §3.1/§3.4: called
    // right after Firebase sign-up succeeds. Idempotent — calling it again for
    // an already-registered memberId just returns their existing record
@@ -436,7 +442,7 @@ normal, not a sign anything went wrong (see the note at the very bottom).
          };
          return;
        }
-
+   
        appendObjectRow_(membersSheet, {
          memberId: body.memberId,
          name: body.name || '',
@@ -447,7 +453,7 @@ normal, not a sign anything went wrong (see the note at the very bottom).
          dob: body.dob || '',
          preferredOutletId: body.preferredOutletId || '',
        });
-
+   
        var validityDays = Number(getConfigValue_(getSheet_('LoyaltyConfig'), 'welcomeVoucherValidityDays') || 30);
        var validUntil = new Date();
        validUntil.setDate(validUntil.getDate() + validityDays);
@@ -465,7 +471,7 @@ normal, not a sign anything went wrong (see the note at the very bottom).
          memberId: body.memberId,
          source: 'welcome',
        });
-
+   
        result = {
          memberId: body.memberId,
          stampBalance: 0,
@@ -475,7 +481,7 @@ normal, not a sign anything went wrong (see the note at the very bottom).
      });
      return result;
    }
-
+   
    function MemberService_getMember(memberId) {
      if (!memberId) throw new Error('memberId is required.');
      var row = findRowObjectByColumn_(getSheet_('Members'), 'memberId', memberId);
@@ -491,7 +497,7 @@ normal, not a sign anything went wrong (see the note at the very bottom).
        preferredOutletId: row.preferredOutletId || null,
      };
    }
-
+   
    function MemberService_updateMember(body) {
      requireApiKey_(body);
      if (!body.memberId) throw new Error('memberId is required.');
@@ -505,9 +511,9 @@ normal, not a sign anything went wrong (see the note at the very bottom).
      updateRowFields_(sheet, rowNumber, fields);
      return MemberService_getMember(body.memberId);
    }
-
+   
    // ===================== Rewards & Vouchers =====================
-
+   
    // Redemption catalog (Phase 4) — only what's currently redeemable.
    function RewardService_getRewards() {
      var rows = getRowsAsObjects_(getSheet_('Rewards')).filter(function (r) {
@@ -523,7 +529,23 @@ normal, not a sign anything went wrong (see the note at the very bottom).
        };
      });
    }
-
+   
+   // All Rewards rows, including inactive ones (Phase 7 admin screen needs
+   // to show/edit inactive rewards too, unlike the customer-facing catalog
+   // above which only shows redeemable ones).
+   function RewardService_getAllRewards() {
+     return getRowsAsObjects_(getSheet_('Rewards')).map(function (r) {
+       return {
+         rewardId: r.rewardId,
+         name: r.name,
+         stampCost: Number(r.stampCost),
+         eligibleItems: r.eligibleItems || '',
+         validityDays: Number(r.validityDays || 30),
+         active: String(r.active).toUpperCase() === 'TRUE',
+       };
+     });
+   }
+   
    // Admin reward CRUD (Phase 7). Create (no rewardId) or update (existing
    // rewardId) a catalog entry.
    function RewardService_upsertReward(body) {
@@ -539,7 +561,7 @@ normal, not a sign anything went wrong (see the note at the very bottom).
        validityDays: Number(body.validityDays || 30),
        active: body.active === false ? 'FALSE' : 'TRUE',
      };
-
+   
      if (rewardId) {
        var rowNumber = findRowNumberByColumn_(sheet, 'rewardId', rewardId);
        if (rowNumber === -1) throw new Error('Reward not found: ' + rewardId);
@@ -550,7 +572,7 @@ normal, not a sign anything went wrong (see the note at the very bottom).
      }
      return Object.assign({ rewardId: rewardId }, fields);
    }
-
+   
    // A member's vouchers (welcome + redeemed), newest first — shown on the
    // membership home screen and picked from at checkout.
    function VoucherService_getMemberVouchers(memberId) {
@@ -572,7 +594,7 @@ normal, not a sign anything went wrong (see the note at the very bottom).
        };
      });
    }
-
+   
    // Validates a voucher code against its owner, active status, and expiry,
    // then computes the discount: the price of one unit of the cheapest
    // *eligible* line in the cart (add-ons excluded — this is "free drink"
@@ -589,7 +611,7 @@ normal, not a sign anything went wrong (see the note at the very bottom).
      if (voucher.memberId !== memberId) throw new Error('This voucher does not belong to this account.');
      if (voucher.status !== 'active') throw new Error('This voucher is ' + voucher.status + ', not active.');
      if (new Date(voucher.validUntil).getTime() < Date.now()) throw new Error('This voucher has expired.');
-
+   
      var eligibleItemIds = String(voucher.eligibleItems || '')
        .split(',')
        .map(function (s) { return s.trim(); })
@@ -598,15 +620,15 @@ normal, not a sign anything went wrong (see the note at the very bottom).
        ? resolvedItems.filter(function (item) { return eligibleItemIds.indexOf(item.itemId) !== -1; })
        : resolvedItems;
      if (!candidates.length) throw new Error('No eligible item in the cart for this voucher.');
-
+   
      var cheapestUnitValue = candidates.reduce(function (min, item) {
        var unitValue = item.lineTotal / item.quantity;
        return unitValue < min ? unitValue : min;
      }, Infinity);
-
+   
      return { discount: cheapestUnitValue, sheet: sheet, rowNumber: rowNumber };
    }
-
+   
    // Admin promo voucher issuance (Phase 7): staff issues a voucher directly
    // to one member — the "Promotions" admin screen. Deliberately
    // member-targeted, not a broadcast/campaign-wide code: the Vouchers
@@ -621,11 +643,11 @@ normal, not a sign anything went wrong (see the note at the very bottom).
      if (!body.memberId) throw new Error('memberId is required.');
      var member = findRowObjectByColumn_(getSheet_('Members'), 'memberId', body.memberId);
      if (!member) throw new Error('Member not found: ' + body.memberId);
-
+   
      var validityDays = Number(body.validityDays || 30);
      var validUntil = new Date();
      validUntil.setDate(validUntil.getDate() + validityDays);
-
+   
      var voucherId = newId_('vch');
      var code = newVoucherCode_('PROMO');
      appendObjectRow_(getSheet_('Vouchers'), {
@@ -640,12 +662,12 @@ normal, not a sign anything went wrong (see the note at the very bottom).
        memberId: body.memberId,
        source: 'promo',
      });
-
+   
      return { voucherId: voucherId, code: code, validUntil: validUntil.toISOString() };
    }
-
+   
    // ===================== Loyalty (stamps, rewards, guest conversion) =====================
-
+   
    // Wrapped in a lock: two orders paid at nearly the same instant for the
    // same member must not clobber each other's stamp-balance update. See
    // requirements.md §5 (Google Sheets concurrency decision).
@@ -661,7 +683,7 @@ normal, not a sign anything went wrong (see the note at the very bottom).
        var newBalance = Number(member.stampBalance || 0) + stampsEarned;
        updateRowFields_(membersSheet, rowNumber, { stampBalance: newBalance });
        LoyaltyService_logTransaction_(memberId, 'earned', stampsEarned, newBalance, reference, description);
-
+   
        // Phase 6: "push notification on stamp milestones" — every 50 stamps.
        // Compares before/after rather than newBalance % 50 === 0 so a jump
        // that crosses a milestone in one order (e.g. 45 -> 60) still fires,
@@ -679,7 +701,7 @@ normal, not a sign anything went wrong (see the note at the very bottom).
        }
      });
    }
-
+   
    function LoyaltyService_logTransaction_(memberId, type, amount, balanceAfter, reference, description) {
      appendObjectRow_(getSheet_('StampTransactions'), {
        txnId: newId_('txn'),
@@ -692,7 +714,7 @@ normal, not a sign anything went wrong (see the note at the very bottom).
        createdAt: nowIso_(),
      });
    }
-
+   
    // Stamp/voucher transaction history (Phase 4) — newest first.
    function LoyaltyService_getStampHistory(memberId) {
      if (!memberId) throw new Error('memberId is required.');
@@ -712,7 +734,7 @@ normal, not a sign anything went wrong (see the note at the very bottom).
        };
      });
    }
-
+   
    function LoyaltyService_redeemReward(body) {
      requireApiKey_(body);
      if (!body.memberId || !body.rewardId) throw new Error('memberId and rewardId are required.');
@@ -723,7 +745,7 @@ normal, not a sign anything went wrong (see the note at the very bottom).
          throw new Error('Reward not available: ' + body.rewardId);
        }
        var stampCost = Number(reward.stampCost);
-
+   
        var membersSheet = getSheet_('Members');
        var memberRowNumber = findRowNumberByColumn_(membersSheet, 'memberId', body.memberId);
        if (memberRowNumber === -1) throw new Error('Member not found: ' + body.memberId);
@@ -732,11 +754,11 @@ normal, not a sign anything went wrong (see the note at the very bottom).
        if (balance < stampCost) throw new Error('Not enough stamps: have ' + balance + ', need ' + stampCost);
        var newBalance = balance - stampCost;
        updateRowFields_(membersSheet, memberRowNumber, { stampBalance: newBalance });
-
+   
        var validityDays = Number(reward.validityDays || 30);
        var validUntil = new Date();
        validUntil.setDate(validUntil.getDate() + validityDays);
-
+   
        var voucherId = newId_('vch');
        var code = newVoucherCode_('RWD');
        appendObjectRow_(getSheet_('Vouchers'), {
@@ -752,12 +774,12 @@ normal, not a sign anything went wrong (see the note at the very bottom).
          source: 'redeemed',
        });
        LoyaltyService_logTransaction_(body.memberId, 'redeemed', -stampCost, newBalance, voucherId, 'Redeemed: ' + reward.name);
-
+   
        result = { voucherId: voucherId, code: code, validUntil: validUntil.toISOString(), remainingStamps: newBalance };
      });
      return result;
    }
-
+   
    // Guest→member retroactive stamp conversion: if a guest signs up within 1
    // hour of a paid guest order (matched by phone number), that order's
    // stamps are backfilled. See requirements.md §3.1/§7.
@@ -782,11 +804,18 @@ normal, not a sign anything went wrong (see the note at the very bottom).
      });
      return { convertedOrderIds: converted };
    }
-
+   
    // Admin loyalty settings (Phase 7): upsert a single key in LoyaltyConfig
    // (e.g. stampEarnRatePerRM, welcomeVoucherValidityDays). Creates the row
    // if the key doesn't exist yet, so this also works for adding brand-new
    // config keys later without a manual sheet edit.
+   // All LoyaltyConfig rows as-is (Phase 7 admin screen needs the current
+   // values to prefill its form; the customer-facing app never reads this
+   // directly, it calls getConfigValue_ internally instead).
+   function LoyaltyConfigService_getAll() {
+     return getRowsAsObjects_(getSheet_('LoyaltyConfig'));
+   }
+   
    function LoyaltyConfigService_update(body) {
      if (!body.key) throw new Error('key is required.');
      var sheet = getSheet_('LoyaltyConfig');
@@ -800,9 +829,9 @@ normal, not a sign anything went wrong (see the note at the very bottom).
      }
      return { key: body.key, value: body.value };
    }
-
+   
    // ===================== Staff (Phase 7) =====================
-
+   
    // Bootstrapping check: called right after a staff member signs in via
    // Firebase, before we know whether they're actually staff — so this only
    // needs the app's apiKey (requireApiKeyFromParams_), not requireStaff_
@@ -816,9 +845,9 @@ normal, not a sign anything went wrong (see the note at the very bottom).
      }
      return { email: staff.email, name: staff.name, role: staff.role };
    }
-
+   
    // ===================== Reporting (Phase 7) =====================
-
+   
    // Basic aggregate stats for the admin dashboard. Deliberately simple
    // (full-table scans, computed on every call) — fine at this app's single-
    // outlet scale (see requirements.md's concurrency/scale notes); a real
@@ -828,12 +857,12 @@ normal, not a sign anything went wrong (see the note at the very bottom).
      var orders = getRowsAsObjects_(getSheet_('Orders'));
      var paidOrders = orders.filter(function (o) { return o.paymentStatus === 'Paid'; });
      var totalRevenue = paidOrders.reduce(function (sum, o) { return sum + Number(o.total || 0); }, 0);
-
+   
      var vouchers = getRowsAsObjects_(getSheet_('Vouchers'));
      var redemptions = vouchers.filter(function (v) { return v.status === 'used' || v.source === 'redeemed'; }).length;
-
+   
      var members = getRowsAsObjects_(getSheet_('Members'));
-
+   
      return {
        totalOrders: orders.length,
        paidOrders: paidOrders.length,
@@ -843,9 +872,9 @@ normal, not a sign anything went wrong (see the note at the very bottom).
        generatedAt: nowIso_(),
      };
    }
-
+   
    // ===================== Notifications (Phase 6 + 7) =====================
-
+   
    // This is the *real, testable* half of "push notifications": a
    // backend-stored feed the app pulls (GET notifications), authored either
    // by the system (order status, voucher expiry, stamp milestones — see
@@ -873,7 +902,7 @@ normal, not a sign anything went wrong (see the note at the very bottom).
      });
      return { notificationId: notificationId, targetAudience: targetAudience };
    }
-
+   
    // Internal helper other services call to raise a system notification for
    // one member (order status changes, voucher expiry reminders, stamp
    // milestones) — same storage as admin-authored ones, just always
@@ -888,7 +917,7 @@ normal, not a sign anything went wrong (see the note at the very bottom).
        createdAt: nowIso_(),
      });
    }
-
+   
    // A member's feed: broadcasts targeted at 'all' plus anything targeted
    // specifically at them, newest first.
    function NotificationService_getForMember(memberId) {
@@ -907,7 +936,7 @@ normal, not a sign anything went wrong (see the note at the very bottom).
        };
      });
    }
-
+   
    // Phase 6: "push notification reminders for voucher/reward expiry."
    // Not wired to run automatically — Apps Script only runs code on a
    // request or a time-based trigger, and this project hasn't added one
@@ -938,9 +967,9 @@ normal, not a sign anything went wrong (see the note at the very bottom).
      });
      return { remindersSent: vouchers.length };
    }
-
+   
    // ===================== Payments (HitPay) =====================
-
+   
    // Creates a HitPay Payment Request for an existing order and returns the
    // hosted checkout URL for the Flutter app to open. Payment confirmation
    // itself comes back later via the webhook (HitPayWebhook_handle), not
@@ -961,13 +990,13 @@ normal, not a sign anything went wrong (see the note at the very bottom).
      var order = findRowObjectByColumn_(getSheet_('Orders'), 'orderId', body.orderId);
      if (!order) throw new Error('Order not found: ' + body.orderId);
      if (order.paymentStatus === 'Paid') throw new Error('This order is already paid.');
-
+   
      var apiKey = getConfigProperty_('HITPAY_API_KEY');
      if (!apiKey) throw new Error('HITPAY_API_KEY is not configured in Script Properties yet.');
      var baseUrl = getConfigProperty_('HITPAY_API_BASE_URL') || 'https://api.hit-pay.com/v1';
      var deploymentUrl = ScriptApp.getService().getUrl();
      var webAppBaseUrl = getConfigProperty_('WEB_APP_BASE_URL') || deploymentUrl;
-
+   
      var payload = {
        amount: Number(order.total).toFixed(2),
        currency: 'myr',
@@ -978,7 +1007,7 @@ normal, not a sign anything went wrong (see the note at the very bottom).
      };
      if (order.guestName) payload.name = order.guestName;
      if (order.guestPhone) payload.phone = order.guestPhone;
-
+   
      var response = UrlFetchApp.fetch(baseUrl + '/payment-requests', {
        method: 'post',
        headers: { 'X-BUSINESS-API-KEY': apiKey },
@@ -991,7 +1020,7 @@ normal, not a sign anything went wrong (see the note at the very bottom).
      }
      return { paymentUrl: result.url, hitpayPaymentId: result.id };
    }
-
+   
    // Refunds a paid order in full. There's no admin panel yet to put a
    // button on (that's Phase 7) — this is the callable backend half of the
    // Phase 5 refund requirement, ready for that UI once it exists, and
@@ -1010,11 +1039,11 @@ normal, not a sign anything went wrong (see the note at the very bottom).
      var order = getRowObjectByRowNumber_(sheet, rowNumber);
      if (order.paymentStatus !== 'Paid') throw new Error('Only paid orders can be refunded.');
      if (!order.hitpayReferenceId) throw new Error('No HitPay payment reference on this order.');
-
+   
      var apiKey = getConfigProperty_('HITPAY_API_KEY');
      if (!apiKey) throw new Error('HITPAY_API_KEY is not configured in Script Properties yet.');
      var baseUrl = getConfigProperty_('HITPAY_API_BASE_URL') || 'https://api.hit-pay.com/v1';
-
+   
      var response = UrlFetchApp.fetch(baseUrl + '/refund', {
        method: 'post',
        headers: { 'X-BUSINESS-API-KEY': apiKey },
@@ -1031,9 +1060,9 @@ normal, not a sign anything went wrong (see the note at the very bottom).
      updateRowFields_(sheet, rowNumber, { paymentStatus: 'Refunded' });
      return { orderId: body.orderId, paymentStatus: 'Refunded' };
    }
-
+   
    // ===================== HitPay webhook =====================
-
+   
    function HitPayWebhook_handle(e) {
      var params = e.parameter; // form-urlencoded fields land here automatically
      var salt = getConfigProperty_('HITPAY_SALT');
@@ -1049,7 +1078,7 @@ normal, not a sign anything went wrong (see the note at the very bottom).
      var order = OrderService_markPaid_(orderId, params.payment_id, params.payment_type || '');
      return { received: true, orderId: orderId, memberId: order.memberId || null };
    }
-
+   
    /**
     * Implements HitPay's classic Payment Request webhook signature method:
     * sort all POST fields except `hmac` by key, concatenate as key+value pairs
@@ -1077,18 +1106,18 @@ normal, not a sign anything went wrong (see the note at the very bottom).
        .join('');
      return computed === params.hmac;
    }
-
+   
    // ===================== Sheet & response helpers =====================
-
+   
    function getScriptProperties_() { return PropertiesService.getScriptProperties(); }
    function getConfigProperty_(key) { return getScriptProperties_().getProperty(key); }
-
+   
    function requireApiKey_(body) {
      var expected = getConfigProperty_('API_KEY');
      if (!expected) throw new Error('API_KEY is not configured in Script Properties.');
      if (!body || body.apiKey !== expected) throw new Error('Invalid or missing apiKey.');
    }
-
+   
    // GET actions only receive e.parameter, not a JSON body — this adapts it
    // into the shape requireApiKey_/requireStaff_ expect so the same checks
    // work for both. GET admin actions (e.g. adminOrders) need this: unlike
@@ -1100,11 +1129,11 @@ normal, not a sign anything went wrong (see the note at the very bottom).
    function requireApiKeyFromParams_(params) {
      requireApiKey_({ apiKey: params.apiKey });
    }
-
+   
    function requireStaffFromParams_(params) {
      requireStaff_({ apiKey: params.apiKey, staffEmail: params.staffEmail });
    }
-
+   
    // Stronger than requireApiKey_ alone: also checks the caller-supplied
    // staffEmail against the Staff tab. Still not cryptographic per-user
    // auth (nothing stops a client from sending someone else's staffEmail
@@ -1123,20 +1152,20 @@ normal, not a sign anything went wrong (see the note at the very bottom).
        throw new Error('Not authorized: ' + body.staffEmail + ' is not an active staff member.');
      }
    }
-
+   
    function getSheet_(name) {
      var sheet = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(name);
      if (!sheet) throw new Error('Sheet tab not found: ' + name);
      return sheet;
    }
-
+   
    function getHeaderMap_(sheet) {
      var headers = sheet.getRange(1, 1, 1, sheet.getLastColumn()).getValues()[0];
      var map = {};
      headers.forEach(function (h, i) { if (h) map[h] = i + 1; });
      return map;
    }
-
+   
    function getRowsAsObjects_(sheet) {
      var lastRow = sheet.getLastRow();
      if (lastRow < 2) return [];
@@ -1148,7 +1177,7 @@ normal, not a sign anything went wrong (see the note at the very bottom).
        return obj;
      });
    }
-
+   
    function getRowObjectByRowNumber_(sheet, rowNumber) {
      var headers = sheet.getRange(1, 1, 1, sheet.getLastColumn()).getValues()[0];
      var values = sheet.getRange(rowNumber, 1, 1, sheet.getLastColumn()).getValues()[0];
@@ -1156,7 +1185,7 @@ normal, not a sign anything went wrong (see the note at the very bottom).
      headers.forEach(function (h, i) { if (h) obj[h] = values[i]; });
      return obj;
    }
-
+   
    function findRowNumberByColumn_(sheet, columnName, value) {
      var headerMap = getHeaderMap_(sheet);
      var col = headerMap[columnName];
@@ -1169,19 +1198,19 @@ normal, not a sign anything went wrong (see the note at the very bottom).
      }
      return -1;
    }
-
+   
    function findRowObjectByColumn_(sheet, columnName, value) {
      var rowNumber = findRowNumberByColumn_(sheet, columnName, value);
      if (rowNumber === -1) return null;
      return getRowObjectByRowNumber_(sheet, rowNumber);
    }
-
+   
    function appendObjectRow_(sheet, obj) {
      var headers = sheet.getRange(1, 1, 1, sheet.getLastColumn()).getValues()[0];
      var row = headers.map(function (h) { return obj.hasOwnProperty(h) ? obj[h] : ''; });
      sheet.appendRow(row);
    }
-
+   
    function updateRowFields_(sheet, rowNumber, fields) {
      var headerMap = getHeaderMap_(sheet);
      Object.keys(fields).forEach(function (key) {
@@ -1190,35 +1219,35 @@ normal, not a sign anything went wrong (see the note at the very bottom).
        sheet.getRange(rowNumber, col).setValue(fields[key]);
      });
    }
-
+   
    function getConfigValue_(loyaltyConfigSheet, key) {
      var match = getRowsAsObjects_(loyaltyConfigSheet).filter(function (r) { return r.key === key; })[0];
      return match ? match.value : null;
    }
-
+   
    function keyBy_(rows, field) {
      var map = {};
      rows.forEach(function (r) { map[r[field]] = r; });
      return map;
    }
-
+   
    function nowIso_() { return new Date().toISOString(); }
-
+   
    function newId_(prefix) { return prefix + '_' + Utilities.getUuid(); }
-
+   
    function newOrderId_() {
      var stamp = Utilities.formatDate(new Date(), Session.getScriptTimeZone() || 'Asia/Kuala_Lumpur', 'yyMMddHHmmss');
      var suffix = Math.floor(Math.random() * 900 + 100); // 3 random digits
      return 'CP' + stamp + '-' + suffix;
    }
-
+   
    function newVoucherCode_(prefix) {
      var chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; // no ambiguous 0/O, 1/I
      var code = '';
      for (var i = 0; i < 6; i++) code += chars.charAt(Math.floor(Math.random() * chars.length));
      return prefix + '-' + code;
    }
-
+   
    // Guards read-modify-write sections (stamp balance updates) against races
    // from concurrent orders. See requirements.md's Google Sheets concurrency
    // decision (Apps Script LockService, moderate order volume).
@@ -1232,11 +1261,11 @@ normal, not a sign anything went wrong (see the note at the very bottom).
        lock.releaseLock();
      }
    }
-
+   
    function jsonOutput_(payload) {
      return ContentService.createTextOutput(JSON.stringify(payload)).setMimeType(ContentService.MimeType.JSON);
    }
-
+   
    function okResponse_(data) { return jsonOutput_({ ok: true, data: data }); }
    function errorResponse_(message) { return jsonOutput_({ ok: false, error: String(message) }); }
    ```

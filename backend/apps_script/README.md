@@ -43,6 +43,8 @@ Base URL is whatever the deployment gives you
 | `adminOrders` †† | `apiKey`, `staffEmail` | every order (guest + member), newest first, capped at 200 |
 | `adminMenu` †† | `apiKey`, `staffEmail` | every menu item including unavailable ones, full fields |
 | `adminReport` †† | `apiKey`, `staffEmail` | aggregate stats: total/paid orders, revenue, redemptions, active members |
+| `adminLoyaltyConfig` †† | `apiKey`, `staffEmail` | every `LoyaltyConfig` row as-is (current key/value/description), for prefilling the admin config form |
+| `adminRewards` †† | `apiKey`, `staffEmail` | every rewards-catalog entry including inactive ones, full fields |
 
 † requires `apiKey` only (can't require staff yet — that's what it's
 checking). †† requires `apiKey` **and** a `staffEmail` that's an active
@@ -209,9 +211,11 @@ curl -X POST "https://script.google.com/macros/s/XXXX/exec" \
 # Staff bootstrapping check (after the person's Firebase sign-in)
 curl "https://script.google.com/macros/s/XXXX/exec?action=staffLookup&apiKey=...&email=you@example.com"
 
-# Admin: order queue / menu / report (needs a row in the Staff tab)
+# Admin: order queue / menu / report / loyalty config / rewards (needs a row in the Staff tab)
 curl "https://script.google.com/macros/s/XXXX/exec?action=adminOrders&apiKey=...&staffEmail=you@example.com"
 curl "https://script.google.com/macros/s/XXXX/exec?action=adminReport&apiKey=...&staffEmail=you@example.com"
+curl "https://script.google.com/macros/s/XXXX/exec?action=adminLoyaltyConfig&apiKey=...&staffEmail=you@example.com"
+curl "https://script.google.com/macros/s/XXXX/exec?action=adminRewards&apiKey=...&staffEmail=you@example.com"
 
 # Admin: create/update a menu item
 curl -X POST "https://script.google.com/macros/s/XXXX/exec" \
