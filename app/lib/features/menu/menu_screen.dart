@@ -166,7 +166,7 @@ class _MenuItemCard extends StatelessWidget {
             padding: const EdgeInsets.all(12),
             child: Row(
               children: [
-                CategoryAvatar(category: item.category),
+                CategoryAvatar(category: item.category, itemId: item.itemId),
                 const SizedBox(width: 14),
                 Expanded(
                   child: Column(

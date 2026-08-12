@@ -32,3 +32,50 @@ IconData categoryIcon(String category) {
   // Latte, Espresso, Americano, Cappuccino, "Coffee", or anything unmatched.
   return Icons.local_cafe;
 }
+
+/// itemIds with a real cropped product photo bundled locally
+/// (`assets/menu/items/<itemId>.png`) — each cropped, upscaled, and
+/// lightly sharpened from the actual product photography on the
+/// physical menu board (`assets/menu/copei_menu.jpg`), not a generic
+/// icon. Covers every item the board itself photographs; the
+/// flavor-variant line items it only lists as text (Latte Selections,
+/// Matcha Range, etc.) have no photo of their own on the board, so they
+/// fall back to [categoryIcon] via [itemPhotoAsset] returning null.
+///
+/// Keyed by the itemId scheme from the starter data in
+/// `setup-instructions/03-google-sheets-workbook-setup.md` — a real
+/// deployment's `MenuItems` sheet only gets these exact photos if its
+/// itemId values match that starter data (or are renamed to match).
+const _itemsWithPhotos = {
+  'latte',
+  'latte-gula-anau',
+  'jazmin-razmin',
+  'matcha-latte',
+  'matcha-blueberry',
+  'matcha-banana',
+  'matcha-coffee',
+  'citrus-coffee',
+  'yuzu-coffee',
+  'peach-coffee',
+  'florist-black',
+  'chocolate',
+  'black-forest',
+  'monkey-business',
+  'white-coffee',
+  'spanish-latte',
+  'iced-peach-tea',
+  'iced-grenadine-tea',
+  'iced-yuzu-tea',
+  'iced-jasmine-tea',
+  'blue-curacao',
+  'grenadine-soda',
+  'yuzu-soda',
+};
+
+/// The bundled product-photo asset path for [itemId], or null if this
+/// item has no real photo (see [_itemsWithPhotos]) — callers should fall
+/// back to [categoryIcon] in that case.
+String? itemPhotoAsset(String itemId) {
+  if (!_itemsWithPhotos.contains(itemId)) return null;
+  return 'assets/menu/items/$itemId.png';
+}

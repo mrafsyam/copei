@@ -145,6 +145,33 @@ class _ItemDetailScreenState extends ConsumerState<ItemDetailScreen> {
   }
 }
 
+/// The item's real product photo (cropped from the menu board), ringed
+/// and shadowed to sit nicely on the hero gradient — null when this item
+/// has no bundled photo (see [itemPhotoAsset]), so the hero falls back
+/// to the category icon instead.
+Widget? _itemPhoto(MenuItem item) {
+  final asset = itemPhotoAsset(item.itemId);
+  if (asset == null) return null;
+  return Container(
+    width: 128,
+    height: 128,
+    decoration: BoxDecoration(
+      shape: BoxShape.circle,
+      border: Border.all(color: Colors.white, width: 3),
+      boxShadow: [
+        BoxShadow(
+          color: Colors.black.withValues(alpha: 0.25),
+          blurRadius: 12,
+          offset: const Offset(0, 4),
+        ),
+      ],
+    ),
+    child: ClipOval(
+      child: Image.asset(asset, fit: BoxFit.cover),
+    ),
+  );
+}
+
 class _ItemHero extends StatelessWidget {
   const _ItemHero({required this.item});
 
@@ -168,7 +195,7 @@ class _ItemHero extends StatelessWidget {
           children: [
             Align(
               alignment: Alignment.center,
-              child: Icon(
+              child: _itemPhoto(item) ?? Icon(
                 categoryIcon(item.category),
                 size: 88,
                 color: Colors.white.withValues(alpha: 0.9),

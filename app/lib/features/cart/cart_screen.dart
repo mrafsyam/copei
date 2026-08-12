@@ -96,7 +96,7 @@ class _CartLineTile extends ConsumerWidget {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const CategoryAvatar(category: '', size: 46),
+          CategoryAvatar(category: '', itemId: line.itemId, size: 46),
           const SizedBox(width: 12),
           Expanded(
             child: Column(
