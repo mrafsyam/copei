@@ -5,81 +5,10 @@ import 'package:flutter/material.dart';
 import 'app_colors.dart';
 
 /// Hand-drawn-style vector illustrations for Copei Coffee, painted directly
-/// with [CustomPainter] rather than shipped as image assets — this repo has
-/// no photography/artwork checked in, so the "illustrations and icons" the
-/// brand needs are built as original, theme-colored vector marks that scale
-/// crisply at any size and always match the current palette exactly.
-
-/// A stylized coffee cup + saucer, flat-illustration style. Used as the
-/// brand mark (in a circle badge via [CopeiMark]) and standalone in empty
-/// states / hero art.
-class CoffeeCupPainter extends CustomPainter {
-  const CoffeeCupPainter({
-    required this.cupColor,
-    required this.liquidColor,
-    this.saucerColor,
-  });
-
-  final Color cupColor;
-  final Color liquidColor;
-  final Color? saucerColor;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final w = size.width;
-    final h = size.height;
-    final saucerPaint = Paint()..color = saucerColor ?? cupColor.withValues(alpha: 0.35);
-    final cupPaint = Paint()..color = cupColor;
-    final liquidPaint = Paint()..color = liquidColor;
-
-    // Saucer
-    canvas.drawOval(
-      Rect.fromLTWH(w * 0.04, h * 0.82, w * 0.92, h * 0.11),
-      saucerPaint,
-    );
-
-    // Cup body (trapezoid-ish via path)
-    final cupPath = Path()
-      ..moveTo(w * 0.16, h * 0.32)
-      ..lineTo(w * 0.80, h * 0.32)
-      ..lineTo(w * 0.72, h * 0.80)
-      ..quadraticBezierTo(w * 0.70, h * 0.88, w * 0.60, h * 0.88)
-      ..lineTo(w * 0.36, h * 0.88)
-      ..quadraticBezierTo(w * 0.26, h * 0.88, w * 0.24, h * 0.80)
-      ..close();
-    canvas.drawPath(cupPath, cupPaint);
-
-    // Liquid at the rim
-    final liquidPath = Path()
-      ..moveTo(w * 0.18, h * 0.34)
-      ..lineTo(w * 0.78, h * 0.34)
-      ..lineTo(w * 0.75, h * 0.44)
-      ..lineTo(w * 0.21, h * 0.44)
-      ..close();
-    canvas.drawPath(liquidPath, liquidPaint);
-
-    // Handle
-    final handlePaint = Paint()
-      ..color = cupColor
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = w * 0.09
-      ..strokeCap = StrokeCap.round;
-    canvas.drawArc(
-      Rect.fromLTWH(w * 0.68, h * 0.40, w * 0.28, h * 0.30),
-      -math.pi / 2.4,
-      math.pi * 1.5,
-      false,
-      handlePaint,
-    );
-  }
-
-  @override
-  bool shouldRepaint(covariant CoffeeCupPainter oldDelegate) {
-    return oldDelegate.cupColor != cupColor ||
-        oldDelegate.liquidColor != liquidColor ||
-        oldDelegate.saucerColor != saucerColor;
-  }
-}
+/// with [CustomPainter] where no real artwork exists for the purpose
+/// (decorative bean texture, empty-state cup outline, wave dividers) — the
+/// brand mark itself (see [CopeiMark]) now uses the real van illustration
+/// cropped from the physical menu board instead of a painted substitute.
 
 /// Two gently swaying steam wisps rising from a cup — animates continuously
 /// via an implicit-friendly [AnimationController] driven by the widget
@@ -165,7 +94,11 @@ class _SteamPainter extends CustomPainter {
 /// The Copei Coffee brand mark: a gradient circle badge with a coffee cup
 /// glyph inside, standing in for a logo file (none exists in this repo).
 /// Reused across the app bar, sign-in, splash-like moments, and admin
-/// login so every entry point feels like the same brand.
+/// login so every entry point feels like the same brand. Renders the
+/// actual van illustration cropped from the physical menu board
+/// (`assets/brand/copei_van.png` — the same source used for the app's
+/// launcher/favicon icons), not a painted substitute, per the brand's own
+/// "EST 2020" van mark.
 class CopeiMark extends StatelessWidget {
   const CopeiMark({super.key, this.size = 44, this.steam = false});
 
@@ -179,11 +112,6 @@ class CopeiMark extends StatelessWidget {
       height: size,
       decoration: BoxDecoration(
         shape: BoxShape.circle,
-        gradient: const LinearGradient(
-          colors: AppColors.heroGradient,
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-        ),
         boxShadow: [
           BoxShadow(
             color: AppColors.amberDark.withValues(alpha: 0.35),
@@ -195,28 +123,19 @@ class CopeiMark extends StatelessWidget {
       child: Stack(
         alignment: Alignment.center,
         children: [
-          if (steam)
-            Positioned(
-              top: size * 0.02,
-              child: AnimatedSteam(color: Colors.white, size: size * 0.5),
-            ),
-          Padding(
-            padding: EdgeInsets.all(size * 0.22),
-            // CustomPaint has no child here, so it needs an explicit size —
-            // without one (or a child to size from) it defaults to
-            // Size.zero and silently paints nothing.
-            child: SizedBox(
-              width: size * 0.56,
-              height: size * 0.56,
-              child: CustomPaint(
-                painter: const CoffeeCupPainter(
-                  cupColor: AppColors.ink,
-                  liquidColor: AppColors.espresso,
-                  saucerColor: Colors.transparent,
-                ),
-              ),
+          ClipOval(
+            child: Image.asset(
+              'assets/brand/copei_van.png',
+              width: size,
+              height: size,
+              fit: BoxFit.cover,
             ),
           ),
+          if (steam)
+            Positioned(
+              top: -size * 0.14,
+              child: AnimatedSteam(color: Colors.white, size: size * 0.45),
+            ),
         ],
       ),
     );

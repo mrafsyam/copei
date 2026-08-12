@@ -73,6 +73,7 @@ flutter:
   #   - images/a_dot_ham.jpeg
   assets:
     - assets/menu/copei_menu.jpg
+    - assets/brand/copei_van.png
 
   # An image asset can refer to one or more resolution-specific "variants", see
   # https://flutter.dev/to/resolution-aware-images
@@ -93,3 +94,11 @@ flutter:
         - asset: assets/fonts/Roboto-Regular.ttf
         - asset: assets/fonts/Roboto-Bold.ttf
           weight: 700
+    # The physical menu board's "COPEI COFFEE" wordmark uses a bold,
+    # blocky, slightly hand-stenciled display face — Bungee (Google
+    # Fonts, OFL-licensed) is the closest visual match. Used for
+    # headlines/titles only; Roboto stays the body/UI font. Bundled
+    # locally for the same CDN-reliability reason as Roboto above.
+    - family: Bungee
+      fonts:
+        - asset: assets/fonts/Bungee-Regular.ttf

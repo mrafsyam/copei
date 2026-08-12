@@ -1,27 +1,29 @@
 import 'package:flutter/material.dart';
 
-/// Copei Coffee brand palette — derived from the physical menu board
-/// (yellow/amber background, black checkered trim, bold black type, red
-/// call-to-action banner) and extended into a full expressive system:
-/// gradient stops, a roasted-brown ink family for illustration accents,
-/// and warm neutral surfaces so the app reads like a coffee shop, not a
-/// generic Material template.
+/// Copei Coffee brand palette — pixel-sampled directly from the physical
+/// menu board photo (`assets/menu/copei_menu.jpg`): its amber/orange
+/// gradient background, black checkered trim + type, red call-to-action
+/// banner, and bright yellow spec-box accent. Extended into a full
+/// expressive system (gradient stops, a roasted-brown ink family for
+/// illustration accents, warm neutral surfaces) so the app reads like
+/// this actual coffee shop, not a generic Material template.
 abstract final class AppColors {
-  // Core brand
-  static const Color amber = Color(0xFFF5A623);
-  static const Color amberDark = Color(0xFFE08A00);
-  static const Color amberLight = Color(0xFFFFD27A);
-  static const Color amberPale = Color(0xFFFFE9C2);
+  // Core brand — sampled from the menu board image
+  static const Color amber = Color(0xFFFAB21B); // mid-gradient background
+  static const Color amberDark = Color(0xFFEC8526); // deep-gradient corner
+  static const Color amberLight = Color(0xFFF9E086); // pale-gradient corner
+  static const Color amberPale = Color(0xFFFCF0C3); // amberLight tinted toward white
+  static const Color badgeYellow = Color(0xFFFFF100); // "Best Seller" spec-box yellow
 
-  static const Color ink = Color(0xFF1B1A17);
-  static const Color inkSoft = Color(0xFF3A342C);
+  static const Color ink = Color(0xFF35363A); // checkered trim / board type
+  static const Color inkSoft = Color(0xFF4A4B50);
 
   static const Color cream = Color(0xFFFFF6E5);
   static const Color creamLight = Color(0xFFFFFBF3);
   static const Color creamDeep = Color(0xFFF7E7C6);
 
-  static const Color red = Color(0xFFE23B2E);
-  static const Color redDark = Color(0xFFB82A20);
+  static const Color red = Color(0xFFEA4436); // "FOR EVENT/CATERING" banner
+  static const Color redDark = Color(0xFFBB362B);
 
   // Roasted-brown family — coffee bean/latte accents for illustrations
   // and icon avatars, distinct from pure ink so decorative art doesn't

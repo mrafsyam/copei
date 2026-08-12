@@ -48,6 +48,78 @@ Row 1 headers, in order:
 `itemId`, `category`, `name`, `description`, `priceIced`, `priceHot`,
 `badge`, `available`, `sortOrder`
 
+This is the real Copei Coffee menu (extracted from the physical menu
+board photo, `app/assets/menu/copei_menu.jpg` — 45 items across Latte,
+Hiyodori Matcha, Mocktail, Chocolate, Favourite, and Tea & Soda). Rather
+than typing all 45 rows by hand, paste them in one shot: click cell
+**A2**, then paste the block below — Google Sheets automatically splits
+tab-separated text into columns and rows.
+
+```
+latte	Latte	Latte	Coffee & milk	10	9	Best Seller	TRUE	10
+latte-gula-anau	Latte	Latte Gula Anau	Coffee, milk & gula anau	11	10	Recommended	TRUE	20
+jazmin-razmin	Latte	Jazmin Razmin	Coffee, milk & jasmine	11	10	Recommended	TRUE	30
+latte-butterscotch	Latte	Butterscotch Latte	Latte with butterscotch	11	10		TRUE	40
+latte-salted-caramel	Latte	Salted Caramel Latte	Latte with salted caramel	11	10		TRUE	50
+latte-coconut	Latte	Coconut Latte	Latte with coconut	11	10		TRUE	60
+latte-hazelnut	Latte	Hazelnut Latte	Latte with hazelnut	11	10		TRUE	70
+latte-roasted-almond	Latte	Roasted Almond Latte	Latte with roasted almond	11	10		TRUE	80
+latte-vanilla	Latte	Vanilla Latte	Latte with vanilla	11	10		TRUE	90
+latte-akasia-honey	Latte	Akasia Honey Latte	Latte with akasia honey	12	11		TRUE	100
+matcha-latte	Hiyodori Matcha	Matcha Latte	Matcha, milk	10	9		TRUE	110
+matcha-blueberry	Hiyodori Matcha	Matcha Blueberry	Matcha, milk & blueberry	12		Recommended	TRUE	120
+matcha-banana	Hiyodori Matcha	Matcha Banana	Matcha, milk & banana	12			TRUE	130
+matcha-coffee	Hiyodori Matcha	Matcha Coffee	Matcha, milk & coffee	14			TRUE	140
+matcha-salted-caramel	Hiyodori Matcha	Matcha Salted Caramel	Matcha with salted caramel	12	11		TRUE	150
+matcha-coconut	Hiyodori Matcha	Matcha Coconut	Matcha with coconut	12	11		TRUE	160
+matcha-peach	Hiyodori Matcha	Matcha Peach	Matcha with peach	12	11		TRUE	170
+matcha-vanilla	Hiyodori Matcha	Matcha Vanilla	Matcha with vanilla	12	11		TRUE	180
+citrus-coffee	Mocktail	Citrus Coffee	Orange juice & coffee	11		Best Seller	TRUE	190
+yuzu-coffee	Mocktail	Yuzu Coffee	Japanese citrus & coffee	10		Recommended	TRUE	200
+peach-coffee	Mocktail	Peach Coffee	Peach & coffee	9			TRUE	210
+florist-black	Mocktail	Florist Black	Black coffee & jasmine	9			TRUE	220
+chocolate	Chocolate	Chocolate	Chocolate & milk	10	9	Best Seller	TRUE	230
+black-forest	Chocolate	Black Forest	Chocolate, milk & blueberry	11	10	Recommended	TRUE	240
+monkey-business	Chocolate	Monkey Business	Chocolate, milk & banana	11	10		TRUE	250
+chocolate-coconut	Chocolate	Chocolate Coconut	Chocolate with coconut	11	10		TRUE	260
+chocolate-hazelnut	Chocolate	Chocolate Hazelnut	Chocolate with hazelnut	11	10		TRUE	270
+chocolate-vanilla	Chocolate	Chocolate Vanilla	Chocolate with vanilla	11	10		TRUE	280
+white-coffee	Favourite	White Coffee	Coffee & condensed milk	8	7	Best Seller	TRUE	290
+white-coffee-black	Favourite	White Coffee Black	White coffee, black flavour	9	8		TRUE	300
+white-coffee-salted-karamella	Favourite	White Coffee Salted Karamella	White coffee with salted karamella	9	8		TRUE	310
+white-coffee-nut-after	Favourite	White Coffee Nut After	White coffee with nut after	9	8		TRUE	320
+white-coffee-mocha	Favourite	White Coffee Mocha	White coffee with mocha	9	8		TRUE	330
+spanish-latte	Favourite	Spanish Latte	Coffee, condensed milk & full cream milk	11		Recommended	TRUE	340
+spanish-latte-salted-karamella	Favourite	Spanish Latte Salted Karamella	Spanish latte with salted karamella	12			TRUE	350
+spanish-latte-nut-after	Favourite	Spanish Latte Nut After	Spanish latte with nut after	12			TRUE	360
+spanish-latte-coconut	Favourite	Spanish Latte Coconut	Spanish latte with coconut	12			TRUE	370
+spanish-latte-roasted-almond	Favourite	Spanish Latte Roasted Almond	Spanish latte with roasted almond	12			TRUE	380
+iced-peach-tea	Tea & Soda	Iced Peach Tea	Black tea & peach	7		Best Seller	TRUE	390
+iced-grenadine-tea	Tea & Soda	Iced Grenadine Tea	Black tea & pomegranate	7		Recommended	TRUE	400
+iced-yuzu-tea	Tea & Soda	Iced Yuzu Tea	Black tea & japanese citrus	7			TRUE	410
+iced-jasmine-tea	Tea & Soda	Iced Jasmine Tea	Black tea & jasmine	7			TRUE	420
+blue-curacao	Tea & Soda	Blue Curacao	Soda & lemon syrup	7			TRUE	430
+grenadine-soda	Tea & Soda	Grenadine Soda	Soda & pomegranate	7			TRUE	440
+yuzu-soda	Tea & Soda	Yuzu Soda	Soda & japanese citrus	7			TRUE	450
+```
+
+A few notes on this data:
+- Flavor variants that the menu board prices as their own line item
+  (e.g. every "Latte Selections" / "Matcha Range" / "Selections" /
+  White Coffee / Spanish Latte flavor box) are included as separate
+  rows, since each is independently orderable and priced.
+- `priceHot` is blank for iced-only drinks (all Mocktail, Tea & Soda,
+  Matcha Blueberry/Banana/Coffee, and Spanish Latte) — the app already
+  handles a missing hot price by only offering the iced variant (see
+  `MenuItem.startingPrice` / the temperature selector in
+  `item_detail_screen.dart`).
+- `badge` is `Best Seller` or `Recommended` on the flagship item(s) per
+  category (matching the menu board's teal/red thumbs-up icons), blank
+  otherwise.
+- Feel free to edit prices, descriptions, or add/remove rows later —
+  this is just accurate starter data, not something the app depends on
+  being exact.
+
 ---
 
 **Tab 2 — rename to exactly: `Orders`**

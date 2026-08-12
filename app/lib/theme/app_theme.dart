@@ -16,11 +16,16 @@ abstract final class AppTheme {
       outline: AppColors.outline,
     );
 
+    // Matches the physical menu board's "COPEI COFFEE" wordmark — a bold,
+    // blocky, hand-stenciled display face. Used sparingly for big
+    // headlines/titles only (Bungee has no weight variants and gets hard
+    // to read at small/dense sizes); everything else stays in Roboto.
     const displayStyle = TextStyle(
-      fontWeight: FontWeight.w900,
+      fontFamily: 'Bungee',
+      fontWeight: FontWeight.w400,
       color: AppColors.ink,
-      letterSpacing: -0.5,
-      height: 1.05,
+      letterSpacing: 0,
+      height: 1.15,
     );
 
     return ThemeData(
@@ -39,10 +44,11 @@ abstract final class AppTheme {
         elevation: 0,
         centerTitle: false,
         titleTextStyle: TextStyle(
-          fontWeight: FontWeight.w800,
-          fontSize: 20,
+          fontFamily: 'Bungee',
+          fontWeight: FontWeight.w400,
+          fontSize: 18,
           color: AppColors.ink,
-          letterSpacing: -0.2,
+          letterSpacing: 0,
         ),
         iconTheme: IconThemeData(color: AppColors.ink),
       ),
@@ -151,8 +157,9 @@ abstract final class AppTheme {
           borderRadius: BorderRadius.circular(24),
         ),
         titleTextStyle: const TextStyle(
-          fontWeight: FontWeight.w800,
-          fontSize: 20,
+          fontFamily: 'Bungee',
+          fontWeight: FontWeight.w400,
+          fontSize: 19,
           color: AppColors.ink,
         ),
         contentTextStyle: const TextStyle(color: AppColors.inkSoft, fontSize: 15),
@@ -196,16 +203,24 @@ abstract final class AppTheme {
         displayLarge: displayStyle,
         displayMedium: displayStyle,
         headlineLarge: TextStyle(
-          fontWeight: FontWeight.w900,
+          fontFamily: 'Bungee',
+          fontWeight: FontWeight.w400,
           color: AppColors.ink,
-          letterSpacing: -0.5,
+          letterSpacing: 0,
         ),
         headlineMedium: TextStyle(
-          fontWeight: FontWeight.w800,
+          fontFamily: 'Bungee',
+          fontWeight: FontWeight.w400,
           color: AppColors.ink,
-          letterSpacing: -0.3,
+          letterSpacing: 0,
+          height: 1.2,
         ),
-        titleLarge: TextStyle(fontWeight: FontWeight.w800, color: AppColors.ink),
+        titleLarge: TextStyle(
+          fontFamily: 'Bungee',
+          fontWeight: FontWeight.w400,
+          color: AppColors.ink,
+          fontSize: 19,
+        ),
         titleMedium: TextStyle(fontWeight: FontWeight.w700, color: AppColors.ink),
         bodyLarge: TextStyle(color: AppColors.ink),
         bodyMedium: TextStyle(color: AppColors.inkSoft),
