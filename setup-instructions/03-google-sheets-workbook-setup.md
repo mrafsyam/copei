@@ -64,7 +64,11 @@ Row 1 headers, in order:
 
 Row 1 headers, in order:
 `memberId`, `name`, `email`, `phone`, `joinDate`, `stampBalance`, `dob`,
-`preferredOutletId`
+`preferredOutletId`, `fcmToken`
+
+`fcmToken` starts empty — the app fills it in automatically (Phase 6)
+the first time a signed-in member grants notification permission on a
+device.
 
 ---
 

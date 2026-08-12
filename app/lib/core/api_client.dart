@@ -142,6 +142,175 @@ class ApiClient {
     return _post({'action': 'refundOrder', 'orderId': orderId});
   }
 
+  Future<List<dynamic>> getNotifications(String memberId) async {
+    return await _getRaw({'action': 'notifications', 'memberId': memberId})
+        as List<dynamic>;
+  }
+
+  Future<Map<String, dynamic>> registerDeviceToken({
+    required String memberId,
+    required String fcmToken,
+  }) {
+    return _post({
+      'action': 'registerDeviceToken',
+      'memberId': memberId,
+      'fcmToken': fcmToken,
+    });
+  }
+
+  // ===================== Admin (Phase 7) =====================
+  //
+  // Every method below sends `staffEmail` alongside the usual `apiKey`,
+  // matching the backend's `requireStaff_`/`requireStaffFromParams_` gate
+  // (see backend/apps_script/README.md's "Admin authorization" section).
+  // `staffLookup` is the one exception — it's the bootstrapping check
+  // that determines *whether* the caller is staff, so it only needs
+  // `apiKey`.
+
+  Future<Map<String, dynamic>> staffLookup(String email) {
+    return _get({'action': 'staffLookup', 'email': email});
+  }
+
+  Future<List<dynamic>> getAllOrders(String staffEmail) async {
+    return await _getRaw({
+          'action': 'adminOrders',
+          'staffEmail': staffEmail,
+        })
+        as List<dynamic>;
+  }
+
+  Future<List<dynamic>> getAllMenuItems(String staffEmail) async {
+    return await _getRaw({'action': 'adminMenu', 'staffEmail': staffEmail})
+        as List<dynamic>;
+  }
+
+  Future<Map<String, dynamic>> getReport(String staffEmail) {
+    return _get({'action': 'adminReport', 'staffEmail': staffEmail});
+  }
+
+  Future<List<dynamic>> getAllLoyaltyConfig(String staffEmail) async {
+    return await _getRaw({
+          'action': 'adminLoyaltyConfig',
+          'staffEmail': staffEmail,
+        })
+        as List<dynamic>;
+  }
+
+  Future<List<dynamic>> getAllRewards(String staffEmail) async {
+    return await _getRaw({'action': 'adminRewards', 'staffEmail': staffEmail})
+        as List<dynamic>;
+  }
+
+  Future<Map<String, dynamic>> updateOrderStatus({
+    required String staffEmail,
+    required String orderId,
+    required String orderStatus,
+  }) {
+    return _post({
+      'action': 'updateOrderStatus',
+      'staffEmail': staffEmail,
+      'orderId': orderId,
+      'orderStatus': orderStatus,
+    });
+  }
+
+  Future<Map<String, dynamic>> upsertMenuItem({
+    required String staffEmail,
+    String? itemId,
+    required String category,
+    required String name,
+    String? description,
+    double? priceIced,
+    double? priceHot,
+    String? badge,
+    bool available = true,
+    int sortOrder = 0,
+  }) {
+    return _post({
+      'action': 'upsertMenuItem',
+      'staffEmail': staffEmail,
+      if (itemId != null) 'itemId': itemId,
+      'category': category,
+      'name': name,
+      if (description != null) 'description': description,
+      if (priceIced != null) 'priceIced': priceIced,
+      if (priceHot != null) 'priceHot': priceHot,
+      if (badge != null) 'badge': badge,
+      'available': available,
+      'sortOrder': sortOrder,
+    });
+  }
+
+  Future<Map<String, dynamic>> issuePromoVoucher({
+    required String staffEmail,
+    required String memberId,
+    String? type,
+    String? eligibleItems,
+    int? validityDays,
+  }) {
+    return _post({
+      'action': 'issuePromoVoucher',
+      'staffEmail': staffEmail,
+      'memberId': memberId,
+      if (type != null) 'type': type,
+      if (eligibleItems != null) 'eligibleItems': eligibleItems,
+      if (validityDays != null) 'validityDays': validityDays,
+    });
+  }
+
+  Future<Map<String, dynamic>> updateLoyaltyConfig({
+    required String staffEmail,
+    required String key,
+    required String value,
+    String? description,
+  }) {
+    return _post({
+      'action': 'updateLoyaltyConfig',
+      'staffEmail': staffEmail,
+      'key': key,
+      'value': value,
+      if (description != null) 'description': description,
+    });
+  }
+
+  Future<Map<String, dynamic>> upsertReward({
+    required String staffEmail,
+    String? rewardId,
+    required String name,
+    required int stampCost,
+    String? eligibleItems,
+    int validityDays = 30,
+    bool active = true,
+  }) {
+    return _post({
+      'action': 'upsertReward',
+      'staffEmail': staffEmail,
+      if (rewardId != null) 'rewardId': rewardId,
+      'name': name,
+      'stampCost': stampCost,
+      if (eligibleItems != null) 'eligibleItems': eligibleItems,
+      'validityDays': validityDays,
+      'active': active,
+    });
+  }
+
+  Future<Map<String, dynamic>> createNotification({
+    required String staffEmail,
+    required String title,
+    required String body,
+    String? type,
+    String? memberId,
+  }) {
+    return _post({
+      'action': 'createNotification',
+      'staffEmail': staffEmail,
+      'title': title,
+      'body': body,
+      if (type != null) 'type': type,
+      if (memberId != null) 'memberId': memberId,
+    });
+  }
+
   Future<Map<String, dynamic>> _get(Map<String, String> query) async {
     final data = await _getRaw(query);
     return data as Map<String, dynamic>? ?? <String, dynamic>{};

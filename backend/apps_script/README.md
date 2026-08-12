@@ -62,6 +62,7 @@ caller's own record.
 | `convertGuestOrders` | backfill stamps for a guest order claimed within 1 hour of signup |
 | `registerMember` | auto-enrollment on sign-up: creates the `Members` row and issues the Welcome Rewards Buy 1 Free 1 voucher. Idempotent — safe to call again for an already-registered `memberId`. |
 | `updateMember` | edit profile fields (`name`, `email`, `phone`, `dob`, `preferredOutletId`) |
+| `registerDeviceToken` | `{memberId, fcmToken}` — stores a member's current FCM device token (storage only; see "Notifications" below for what still needs a real send) |
 | `createPayment` | `{orderId}` — creates a HitPay Payment Request, returns `{paymentUrl, hitpayPaymentId}` for the app to open |
 | `refundOrder` †† | `{orderId}` — refunds a paid order in full via HitPay's API, sets `paymentStatus` to `Refunded` |
 | `upsertMenuItem` †† | create (no `itemId`) or update (with `itemId`) a menu item |
@@ -103,9 +104,16 @@ Firebase configuration.
 
 What it is *not*: an actual OS-level push alert that shows up while the
 app is closed. That needs Firebase Cloud Messaging device tokens and a
-live Firebase project — wired on the Flutter side (device token
-registration) but inert until `setup-instructions/02` is done, same
-limitation as every other Firebase-dependent feature in this app. Voucher
+live Firebase project — the Flutter side requests notification
+permission, gets a token, and calls `registerDeviceToken` to store it
+against the signed-in member (`Members.fcmToken`), but this backend never
+calls the FCM Admin API to actually *send* anything with that token; it's
+inert until `setup-instructions/02` is done, same limitation as every
+other Firebase-dependent feature in this app, plus one more gap even once
+that's done: nothing here sends. A real send would need either an
+Apps Script `UrlFetchApp` call to FCM's HTTP v1 API (with a service
+account) triggered from `NotificationService_notifyMember_`/`_create`, or
+a separate small server — neither is built. Voucher
 expiry reminders specifically also need a daily trigger to actually fire
 on a schedule — see the comment above
 `NotificationService_checkExpiringVouchers` in `Code.gs` for the
@@ -162,6 +170,9 @@ the admin UI over a list) rather than a single shared code.
   "Notifications: in-app feed now, real push later" above.
 - **`issuePromoVoucher` is member-targeted only** — see "Promo vouchers
   are member-targeted, not broadcast codes" above.
+- **No FCM Admin API send is wired up.** `registerDeviceToken` stores a
+  device token; nothing calls FCM to actually push with it. See
+  "Notifications: in-app feed now, real push later" above.
 - **Concurrency**: only stamp-balance read-modify-write sections
   (`LoyaltyService_accrueStamps_`, `LoyaltyService_redeemReward`) are
   wrapped in `LockService`. `createOrder`'s `appendRow` (including voucher
@@ -229,6 +240,11 @@ curl -X POST "https://script.google.com/macros/s/XXXX/exec" \
 
 # A member's notification feed
 curl "https://script.google.com/macros/s/XXXX/exec?action=notifications&memberId=abc123"
+
+# Register a member's FCM device token (storage only, see "Notifications" above)
+curl -X POST "https://script.google.com/macros/s/XXXX/exec" \
+  -H "Content-Type: text/plain" \
+  -d '{"action":"registerDeviceToken","apiKey":"...","memberId":"abc123","fcmToken":"..."}'
 ```
 
 Use `text/plain` as the content type from any client (including the

@@ -4,12 +4,15 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'features/admin/admin_gate_screen.dart';
 import 'features/auth/auth_providers.dart';
 import 'features/auth/profile_screen.dart';
 import 'features/auth/sign_in_chooser_screen.dart';
 import 'features/cart/cart_providers.dart';
 import 'features/cart/cart_screen.dart';
 import 'features/menu/menu_screen.dart';
+import 'features/notifications/notification_center_screen.dart';
+import 'features/notifications/push_registration.dart';
 import 'features/order/order_history_screen.dart';
 import 'features/order/order_status_screen.dart';
 import 'features/outlet/visit_us_screen.dart';
@@ -29,6 +32,9 @@ final _router = GoRouter(
       builder: (context, state) =>
           OrderStatusScreen(orderId: state.pathParameters['orderId']!),
     ),
+    // Phase 7 admin panel. AdminGateScreen itself decides between login,
+    // "not authorized", or the dashboard — see its doc comment.
+    GoRoute(path: '/admin', builder: (context, state) => const AdminGateScreen()),
   ],
 );
 
@@ -175,6 +181,12 @@ class _HomeShellState extends ConsumerState<HomeShell> {
     );
   }
 
+  void _openNotifications() {
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(builder: (_) => const NotificationCenterScreen()),
+    );
+  }
+
   void _openVisitUs() {
     Navigator.of(
       context,
@@ -185,6 +197,9 @@ class _HomeShellState extends ConsumerState<HomeShell> {
   Widget build(BuildContext context) {
     final user = ref.watch(authStateChangesProvider).value;
     final cartCount = ref.watch(cartItemCountProvider);
+    // Fire-and-forget: registers this device's FCM token once per
+    // sign-in. See push_registration.dart for why failures are swallowed.
+    ref.watch(pushRegistrationProvider);
 
     return Scaffold(
       appBar: AppBar(
@@ -194,6 +209,11 @@ class _HomeShellState extends ConsumerState<HomeShell> {
             icon: const Icon(Icons.storefront),
             tooltip: 'Visit Us',
             onPressed: _openVisitUs,
+          ),
+          IconButton(
+            icon: const Icon(Icons.notifications_outlined),
+            tooltip: 'Notifications',
+            onPressed: _openNotifications,
           ),
           if (user != null)
             IconButton(

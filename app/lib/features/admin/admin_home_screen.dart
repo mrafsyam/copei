@@ -1,0 +1,112 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../auth/auth_providers.dart';
+import 'admin_loyalty_config_screen.dart';
+import 'admin_menu_management_screen.dart';
+import 'admin_models.dart';
+import 'admin_notifications_screen.dart';
+import 'admin_order_queue_screen.dart';
+import 'admin_promotions_screen.dart';
+import 'admin_reports_screen.dart';
+
+/// Dashboard shown after a successful staff sign-in: a tile grid linking
+/// to every admin capability (Phase 7).
+class AdminHomeScreen extends ConsumerWidget {
+  const AdminHomeScreen({super.key, required this.staff});
+
+  final StaffInfo staff;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final tiles = <_AdminTile>[
+      _AdminTile(
+        icon: Icons.receipt_long,
+        label: 'Order Queue',
+        builder: (_) => const AdminOrderQueueScreen(),
+      ),
+      _AdminTile(
+        icon: Icons.restaurant_menu,
+        label: 'Menu',
+        builder: (_) => const AdminMenuManagementScreen(),
+      ),
+      _AdminTile(
+        icon: Icons.local_offer,
+        label: 'Promotions',
+        builder: (_) => const AdminPromotionsScreen(),
+      ),
+      _AdminTile(
+        icon: Icons.stars,
+        label: 'Loyalty & Rewards',
+        builder: (_) => const AdminLoyaltyConfigScreen(),
+      ),
+      _AdminTile(
+        icon: Icons.campaign,
+        label: 'Notifications',
+        builder: (_) => const AdminNotificationsScreen(),
+      ),
+      _AdminTile(
+        icon: Icons.bar_chart,
+        label: 'Reports',
+        builder: (_) => const AdminReportsScreen(),
+      ),
+    ];
+
+    return Scaffold(
+      appBar: AppBar(
+        title: Text('Admin · ${staff.name.isEmpty ? staff.email : staff.name}'),
+        actions: [
+          IconButton(
+            icon: const Icon(Icons.logout),
+            tooltip: 'Sign out',
+            onPressed: () => ref.read(authRepositoryProvider).signOut(),
+          ),
+        ],
+      ),
+      body: GridView.count(
+        padding: const EdgeInsets.all(16),
+        crossAxisCount: 2,
+        mainAxisSpacing: 16,
+        crossAxisSpacing: 16,
+        childAspectRatio: 1.2,
+        children: [
+          for (final tile in tiles)
+            _AdminTileButton(tile: tile),
+        ],
+      ),
+    );
+  }
+}
+
+class _AdminTile {
+  _AdminTile({required this.icon, required this.label, required this.builder});
+
+  final IconData icon;
+  final String label;
+  final WidgetBuilder builder;
+}
+
+class _AdminTileButton extends StatelessWidget {
+  const _AdminTileButton({required this.tile});
+
+  final _AdminTile tile;
+
+  @override
+  Widget build(BuildContext context) {
+    return Card(
+      child: InkWell(
+        onTap: () => Navigator.of(
+          context,
+        ).push(MaterialPageRoute<void>(builder: tile.builder)),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Icon(tile.icon, size: 36),
+            const SizedBox(height: 8),
+            Text(tile.label, textAlign: TextAlign.center),
+          ],
+        ),
+      ),
+    );
+  }
+}

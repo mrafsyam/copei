@@ -149,6 +149,8 @@ normal, not a sign anything went wrong (see the note at the very bottom).
            return okResponse_(MemberService_registerMember(body));
          case 'updateMember':
            return okResponse_(MemberService_updateMember(body));
+         case 'registerDeviceToken':
+           return okResponse_(MemberService_registerDeviceToken(body));
          case 'createPayment':
            return okResponse_(PaymentService_createPaymentRequest(body));
          case 'refundOrder':
@@ -510,6 +512,22 @@ normal, not a sign anything went wrong (see the note at the very bottom).
      });
      updateRowFields_(sheet, rowNumber, fields);
      return MemberService_getMember(body.memberId);
+   }
+   
+   // Phase 6: stores the FCM device token so this member *could* receive a
+   // real push. Storage-only — nothing in this backend actually calls the
+   // FCM Admin API to send a push yet (that's a separate integration, not
+   // wired up; see backend/apps_script/README.md's Notifications section).
+   // Overwrites any previous token, which is fine: a device only ever needs
+   // its latest token remembered.
+   function MemberService_registerDeviceToken(body) {
+     requireApiKey_(body);
+     if (!body.memberId || !body.fcmToken) throw new Error('memberId and fcmToken are required.');
+     var sheet = getSheet_('Members');
+     var rowNumber = findRowNumberByColumn_(sheet, 'memberId', body.memberId);
+     if (rowNumber === -1) throw new Error('Member not found: ' + body.memberId);
+     updateRowFields_(sheet, rowNumber, { fcmToken: body.fcmToken });
+     return { memberId: body.memberId, registered: true };
    }
    
    // ===================== Rewards & Vouchers =====================

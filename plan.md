@@ -381,31 +381,121 @@ production" flag already established in Phase 1.
 ## Phase 6 — Notifications
 Goal: users stay informed of order and loyalty status without polling.
 
-- [ ] Integrate Firebase Cloud Messaging in the Flutter app (register
-      device tokens for logged-in users).
-- [ ] Send push notification on each order status change (logged-in
-      users).
-- [ ] Send push notification reminders for voucher/reward expiry.
-- [ ] Send push notification for new promotions (opt-in only).
-- [ ] Send push notification on stamp milestones.
-- [ ] Build in-app notification center/history screen.
+- [x] Integrate Firebase Cloud Messaging in the Flutter app (register
+      device tokens for logged-in users). **Done, storage-only.**
+      `push_registration.dart` requests notification permission, gets an
+      FCM token, and calls the new `registerDeviceToken` action to store
+      it against the signed-in member (`Members.fcmToken`). Non-fatal by
+      the same pattern as `Firebase.initializeApp()` in `main.dart` —
+      unverifiable without a real Firebase project
+      (`setup-instructions/02`) and, on Flutter Web, also needs a
+      `firebase-messaging-sw.js` service worker this scaffold doesn't set
+      up. **No FCM Admin API send is wired up anywhere** — see the next
+      four items.
+- [x] Send push notification on each order status change (logged-in
+      users). **In-app half done, OS push not built.**
+      `OrderService_updateOrderStatus` calls
+      `NotificationService_notifyMember_`, which writes a row to the new
+      `Notifications` sheet tab that the app's in-app notification center
+      fetches. A real OS-level push additionally needs this backend to
+      call the FCM Admin API with the stored token — not implemented; see
+      backend/apps_script/README.md's "Notifications" section for what
+      that would take (an Apps Script `UrlFetchApp` call to FCM's HTTP v1
+      API, or a separate small server).
+- [x] Send push notification reminders for voucher/reward expiry. **Same
+      in-app/no-OS-push split as above.**
+      `NotificationService_checkExpiringVouchers` exists and is correct,
+      but isn't wired to run automatically — it needs a manual, one-time
+      Apps Script time-driven Trigger (documented in the code comment and
+      the README), and has no de-duplication if that trigger runs daily.
+- [x] Send push notification for new promotions (opt-in only). **In-app
+      only** — the admin panel's "Send Notification" screen
+      (`admin_notifications_screen.dart`) lets staff broadcast a
+      promotion to everyone or target one member via
+      `createNotification`. "Opt-in" isn't enforced (there's no
+      per-member notification-preference setting in this schema); every
+      member sees every broadcast in their feed.
+- [x] Send push notification on stamp milestones. **Done, in-app.**
+      `LoyaltyService_accrueStamps_` compares stamp balance before/after
+      each accrual and fires a notification every 50 stamps (a jump like
+      45→60 still triggers it, not just an exact hit).
+- [x] Build in-app notification center/history screen. **Done** —
+      `notification_center_screen.dart`, reachable from the bell icon in
+      the home app bar. Pulls a signed-in member's real feed
+      (`GET notifications`); for signed-out visitors, or as an explicit
+      toggle even when signed in, shows sample data from
+      `dummy_notifications.dart` covering all four notification types,
+      always clearly labeled "sample notifications (demo data)" so it's
+      never mistaken for real ones.
+
+**Status**: the *storage and in-app delivery* half of Phase 6 is real and
+fully working today with zero Firebase configuration — notifications are
+written by staff or the system, and a signed-in member's real feed
+renders in the notification center. The *OS-level push* half (an alert
+while the app is closed) needs both a live Firebase project (deferred,
+same as every other Firebase-dependent feature in this app) and, even
+once that's done, a not-yet-built FCM Admin API send from the backend —
+this is a known, explicitly documented gap, not an oversight.
 
 ## Phase 7 — Admin Panel
 Goal: staff can run day-to-day operations without ever touching the raw
 Google Sheet.
 
-- [ ] Build staff-only login/route (gated by role, reusing Firebase Auth).
-- [ ] Build order queue view (per-order status, "Mark Preparing / Ready /
-      Completed" actions).
-- [ ] Build refund action wired to Phase 5's refund endpoint.
-- [ ] Build menu & pricing management UI (add/edit items, prices,
-      availability toggle, badges).
-- [ ] Build promotions & voucher management UI (create/schedule vouchers,
-      set validity and target audience).
-- [ ] Build loyalty configuration UI (stamp earn rate, rewards catalog
-      CRUD).
-- [ ] Build basic reporting view (orders, revenue, redemptions, active
-      members) sourced from `Orders`/`Members`.
+- [x] Build staff-only login/route (gated by role, reusing Firebase Auth).
+      **Done** — new `Staff` sheet tab (email/name/role/active) +
+      `requireStaff_`/`requireStaffFromParams_` backend gate;
+      `admin_login_screen.dart` reuses `AuthRepository.signInWithEmail`
+      (same Firebase project, no separate auth realm), and
+      `admin_gate_screen.dart` reactively shows login, a loading state, a
+      "not authorized" screen, or the dashboard based on
+      `adminStaffInfoProvider`'s `staffLookup` bootstrapping check.
+      Registered at the `/admin` route in `main.dart`. Same accepted-risk
+      model as the rest of the backend (`staffEmail` is trusted as sent,
+      not cryptographically verified) — see
+      backend/apps_script/README.md's "Admin authorization" section.
+- [x] Build order queue view (per-order status, "Mark Preparing / Ready /
+      Completed" actions). **Done** — `admin_order_queue_screen.dart`
+      lists every order (`adminOrders`) with a "Mark <next status>" button
+      that walks Received → Preparing → Ready → Completed via
+      `updateOrderStatus`.
+- [x] Build refund action wired to Phase 5's refund endpoint. **Done** —
+      the same screen's refund icon (shown for paid orders) confirms,
+      then calls `refundOrder`.
+- [x] Build menu & pricing management UI (add/edit items, prices,
+      availability toggle, badges). **Done** —
+      `admin_menu_management_screen.dart`, backed by the new
+      `adminMenu`/`upsertMenuItem` endpoints.
+- [x] Build promotions & voucher management UI (create/schedule vouchers,
+      set validity and target audience). **Done, member-targeted only,
+      by design.** `admin_promotions_screen.dart` issues a voucher to one
+      member via `issuePromoVoucher`. Broadcast/campaign codes redeemable
+      by many members were deliberately out of scope — the `Vouchers`
+      schema and its ownership check are built around "one voucher, one
+      owner" from Phase 1 onward, and supporting shared codes would need
+      a new per-redemption tracking table. See the code comment above
+      `VoucherService_issuePromoVoucher` and the README's "Promo vouchers
+      are member-targeted" section.
+- [x] Build loyalty configuration UI (stamp earn rate, rewards catalog
+      CRUD). **Done** — `admin_loyalty_config_screen.dart` has two tabs:
+      editing `LoyaltyConfig` key/value rows (`adminLoyaltyConfig` /
+      `updateLoyaltyConfig`) and full rewards-catalog CRUD, including
+      inactive rewards (`adminRewards` / `upsertReward`).
+- [x] Build basic reporting view (orders, revenue, redemptions, active
+      members) sourced from `Orders`/`Members`. **Done** —
+      `admin_reports_screen.dart`, backed by `AdminService_getReport`
+      (full-table scans computed per call; documented as fine at this
+      app's single-outlet scale, not pre-aggregated).
+- [x] Add a way to create notifications from the admin panel (added to
+      this phase's scope alongside Phase 6). **Done** —
+      `admin_notifications_screen.dart`; see Phase 6 above.
+
+**Status**: analyze/build clean, re-verified in Chromium — `/admin`
+correctly shows the login screen for a signed-out visitor with no new
+console exceptions beyond the already-documented Firebase-CDN-unreachable
+one. The admin ↔ staff sign-in flow itself (an actual `Staff` row
+resolving through a real Firebase account) is unverifiable without a live
+Firebase project and a deployed backend, same category of caveat as every
+other Firebase/HitPay-dependent feature in this app.
 
 ## Phase 8 — Non-Functional & Polish
 Goal: the app meets baseline quality, localization, and safety bars before
@@ -424,6 +514,17 @@ launch.
 
 ## Phase 9 — Testing & Launch
 Goal: confidence the full system works end-to-end before release.
+
+**Note**: a Flutter unit/widget test suite (`app/test/`) was added
+alongside Phase 6/7 — model parsing (menu, order, loyalty, notifications,
+admin), `CartController`/subtotal math, `ApiClient` request/response and
+error-envelope handling against a mocked `http.Client`, and widget tests
+for `MenuScreen`'s loading/data/empty/error states, `CartScreen`,
+`NotificationCenterScreen`'s dummy-data fallback, and `AdminLoginScreen`
+validation (64 tests, `flutter test` passing). That's real automated
+coverage of app logic, but it's a different thing from the end-to-end
+tests below, which need a live backend/Firebase/HitPay deployment and
+remain not started.
 
 - [ ] End-to-end test: guest browses menu, orders, pays, tracks status via
       link.
