@@ -35,6 +35,17 @@ class MenuScreen extends ConsumerWidget {
         return ListView(
           padding: const EdgeInsets.all(16),
           children: [
+            // Promotional menu card (image menu) at the top of the menu screen.
+            ClipRRect(
+              borderRadius: BorderRadius.circular(12),
+              child: Image.asset(
+                'assets/menu/copei_menu.jpg',
+                fit: BoxFit.cover,
+                errorBuilder: (context, error, stackTrace) =>
+                    const SizedBox.shrink(),
+              ),
+            ),
+            const SizedBox(height: 16),
             for (final entry in byCategory.entries) ...[
               Text(
                 entry.key,
