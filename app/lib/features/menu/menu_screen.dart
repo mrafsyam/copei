@@ -54,6 +54,8 @@ class _MenuScreenState extends ConsumerState<MenuScreen> {
               child: ListView(
                 padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
                 children: [
+                  const _PromoMenuBanner(),
+                  const SizedBox(height: 16),
                   for (final category in visibleCategories) ...[
                     Padding(
                       padding: const EdgeInsets.only(bottom: 10, top: 4),
@@ -217,6 +219,31 @@ class _MenuItemCard extends StatelessWidget {
               ],
             ),
           ),
+        ),
+      ),
+    );
+  }
+}
+
+/// The full printed menu board as a promotional image, shown above the
+/// item list. `errorBuilder` collapses it to nothing if the asset is ever
+/// missing, so a bad/renamed image can't break the menu screen.
+class _PromoMenuBanner extends StatelessWidget {
+  const _PromoMenuBanner();
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: AppColors.outline),
+      ),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(19),
+        child: Image.asset(
+          'assets/menu/copei_menu.jpg',
+          fit: BoxFit.cover,
+          errorBuilder: (context, error, stackTrace) => const SizedBox.shrink(),
         ),
       ),
     );
