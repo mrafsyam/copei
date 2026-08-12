@@ -17,7 +17,9 @@ import 'features/order/order_history_screen.dart';
 import 'features/order/order_status_screen.dart';
 import 'features/outlet/visit_us_screen.dart';
 import 'firebase_options.dart';
+import 'theme/app_colors.dart';
 import 'theme/app_theme.dart';
+import 'theme/illustrations.dart';
 
 const _seenLaunchPromptKey = 'seen_launch_prompt';
 
@@ -202,8 +204,22 @@ class _HomeShellState extends ConsumerState<HomeShell> {
     ref.watch(pushRegistrationProvider);
 
     return Scaffold(
+      backgroundColor: AppColors.cream,
       appBar: AppBar(
-        title: const Text('Copei Coffee'),
+        automaticallyImplyLeading: false,
+        titleSpacing: 16,
+        title: Row(
+          children: [
+            const CopeiMark(size: 34),
+            const SizedBox(width: 10),
+            Text(
+              'Copei Coffee',
+              style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                fontSize: 19,
+              ),
+            ),
+          ],
+        ),
         actions: [
           IconButton(
             icon: const Icon(Icons.storefront),
@@ -225,6 +241,7 @@ class _HomeShellState extends ConsumerState<HomeShell> {
             icon: Badge(
               label: Text('$cartCount'),
               isLabelVisible: cartCount > 0,
+              backgroundColor: AppColors.red,
               child: const Icon(Icons.shopping_cart),
             ),
             tooltip: 'Cart',
@@ -246,9 +263,89 @@ class _HomeShellState extends ConsumerState<HomeShell> {
               tooltip: 'Profile',
               onPressed: _openProfile,
             ),
+          const SizedBox(width: 4),
         ],
       ),
-      body: const MenuScreen(),
+      body: Column(
+        children: [
+          _HeroBanner(signedIn: user != null),
+          const Expanded(child: MenuScreen()),
+        ],
+      ),
+    );
+  }
+}
+
+/// The gradient welcome banner above the menu — brand mark, a
+/// time-of-day-aware greeting, and a wavy scalloped bottom edge over a
+/// scattered coffee-bean texture, so the very first thing a visitor sees
+/// says "coffee shop," not "generic app list."
+class _HeroBanner extends StatelessWidget {
+  const _HeroBanner({required this.signedIn});
+
+  final bool signedIn;
+
+  String get _greeting {
+    final hour = DateTime.now().hour;
+    if (hour < 12) return 'Good morning';
+    if (hour < 17) return 'Good afternoon';
+    return 'Good evening';
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return ClipPath(
+      clipper: const WaveBottomClipper(),
+      child: Container(
+        width: double.infinity,
+        padding: const EdgeInsets.fromLTRB(20, 18, 16, 44),
+        decoration: const BoxDecoration(
+          gradient: LinearGradient(
+            colors: AppColors.heroGradient,
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+          ),
+        ),
+        child: Stack(
+          children: [
+            Positioned.fill(
+              child: BeanPattern(color: AppColors.ink, opacity: 0.08),
+            ),
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.center,
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        '$_greeting${signedIn ? '' : ', friend'}!',
+                        style: const TextStyle(
+                          fontSize: 22,
+                          fontWeight: FontWeight.w900,
+                          color: AppColors.ink,
+                          letterSpacing: -0.3,
+                        ),
+                      ),
+                      const SizedBox(height: 4),
+                      const Text(
+                        'Freshly brewed, always on time ☕',
+                        style: TextStyle(
+                          fontSize: 13.5,
+                          fontWeight: FontWeight.w600,
+                          color: AppColors.inkSoft,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 12),
+                const CopeiMark(size: 60, steam: true),
+              ],
+            ),
+          ],
+        ),
+      ),
     );
   }
 }

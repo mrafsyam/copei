@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../../theme/app_colors.dart';
+import '../../theme/illustrations.dart';
 import 'email_sign_in_screen.dart';
 import 'phone_sign_in_screen.dart';
 
@@ -15,15 +17,27 @@ class SignInChooserScreen extends StatelessWidget {
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Text(
-              'Sign in to earn Copei Stamp points on every order.',
-              textAlign: TextAlign.center,
-              style: Theme.of(context).textTheme.titleMedium,
-            ),
+            const CopeiMark(size: 84, steam: true),
             const SizedBox(height: 24),
+            Text(
+              'Join the Copei Coffee Club',
+              textAlign: TextAlign.center,
+              style: Theme.of(context).textTheme.headlineMedium?.copyWith(fontSize: 24),
+            ),
+            const SizedBox(height: 8),
+            Text(
+              'Sign in to earn Copei Stamp points on every order and unlock '
+              'a free welcome voucher.',
+              textAlign: TextAlign.center,
+              style: Theme.of(
+                context,
+              ).textTheme.bodyMedium?.copyWith(color: AppColors.inkSoft),
+            ),
+            const SizedBox(height: 32),
             FilledButton.icon(
               icon: const Icon(Icons.phone),
               label: const Text('Continue with phone'),
+              style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(54)),
               onPressed: () => Navigator.of(context).push(
                 MaterialPageRoute<void>(
                   builder: (_) => const PhoneSignInScreen(),
@@ -34,6 +48,7 @@ class SignInChooserScreen extends StatelessWidget {
             OutlinedButton.icon(
               icon: const Icon(Icons.email),
               label: const Text('Continue with email'),
+              style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(54)),
               onPressed: () => Navigator.of(context).push(
                 MaterialPageRoute<void>(
                   builder: (_) => const EmailSignInScreen(),

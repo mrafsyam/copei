@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/api_client.dart';
+import '../../core/widgets/empty_state.dart';
+import '../../theme/app_colors.dart';
 import '../auth/auth_providers.dart';
 import 'loyalty_models.dart';
 import 'loyalty_providers.dart';
@@ -22,7 +24,11 @@ class RewardsCatalogScreen extends ConsumerWidget {
             Center(child: Text('Could not load rewards: $error')),
         data: (rewards) {
           if (rewards.isEmpty) {
-            return const Center(child: Text('No rewards available right now.'));
+            return const EmptyState(
+              icon: Icons.card_giftcard,
+              title: 'No rewards available right now.',
+              subtitle: 'Keep collecting stamps — new treats are on the way.',
+            );
           }
           final balance = profileAsync.value?.stampBalance ?? 0;
           return ListView(
@@ -54,22 +60,64 @@ class _RewardTileState extends ConsumerState<_RewardTile> {
   @override
   Widget build(BuildContext context) {
     final canAfford = widget.stampBalance >= widget.reward.stampCost;
-    return Card(
+    return Container(
       margin: const EdgeInsets.only(bottom: 12),
-      child: ListTile(
-        leading: const Icon(Icons.card_giftcard),
-        title: Text(widget.reward.name),
-        subtitle: Text('${widget.reward.stampCost} stamps'),
-        trailing: FilledButton(
-          onPressed: canAfford && !_isRedeeming ? _redeem : null,
-          child: _isRedeeming
-              ? const SizedBox(
-                  height: 16,
-                  width: 16,
-                  child: CircularProgressIndicator(strokeWidth: 2),
-                )
-              : const Text('Redeem'),
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(
+          color: canAfford ? AppColors.amberDark : AppColors.outline,
+          width: canAfford ? 1.5 : 1,
         ),
+      ),
+      child: Row(
+        children: [
+          Container(
+            width: 52,
+            height: 52,
+            decoration: const BoxDecoration(
+              shape: BoxShape.circle,
+              gradient: LinearGradient(colors: AppColors.heroGradient),
+            ),
+            child: const Icon(Icons.card_giftcard, color: AppColors.ink),
+          ),
+          const SizedBox(width: 14),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(widget.reward.name, style: Theme.of(context).textTheme.titleMedium),
+                const SizedBox(height: 3),
+                Row(
+                  children: [
+                    const Icon(Icons.local_cafe, size: 14, color: AppColors.roast),
+                    const SizedBox(width: 4),
+                    Text(
+                      '${widget.reward.stampCost} stamps',
+                      style: const TextStyle(
+                        color: AppColors.roast,
+                        fontWeight: FontWeight.w700,
+                        fontSize: 12.5,
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 8),
+          FilledButton(
+            onPressed: canAfford && !_isRedeeming ? _redeem : null,
+            child: _isRedeeming
+                ? const SizedBox(
+                    height: 16,
+                    width: 16,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  )
+                : const Text('Redeem'),
+          ),
+        ],
       ),
     );
   }

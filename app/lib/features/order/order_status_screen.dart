@@ -4,6 +4,8 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../../core/api_client.dart';
 import '../../core/widgets/button_spinner.dart';
+import '../../core/widgets/status_pill.dart';
+import '../../theme/app_colors.dart';
 import '../auth/auth_providers.dart';
 import 'order_models.dart';
 import 'order_providers.dart';
@@ -24,6 +26,13 @@ class OrderStatusScreen extends ConsumerWidget {
     OrderStatus.preparing,
     OrderStatus.ready,
     OrderStatus.completed,
+  ];
+
+  static const _stepIcons = [
+    Icons.inbox_rounded,
+    Icons.local_cafe,
+    Icons.notifications_active,
+    Icons.emoji_events,
   ];
 
   @override
@@ -58,46 +67,107 @@ class _OrderStatusBody extends StatelessWidget {
       padding: const EdgeInsets.all(16),
       children: [
         if (order.paymentStatus != 'Paid')
-          Card(
-            color: Theme.of(context).colorScheme.errorContainer,
-            child: Padding(
-              padding: const EdgeInsets.all(12),
-              child: Row(
-                children: [
-                  const Expanded(
-                    child: Text('Payment pending — this order is not confirmed yet.'),
+          Container(
+            margin: const EdgeInsets.only(bottom: 16),
+            padding: const EdgeInsets.all(14),
+            decoration: BoxDecoration(
+              color: AppColors.warningBg,
+              borderRadius: BorderRadius.circular(16),
+            ),
+            child: Row(
+              children: [
+                const Icon(Icons.hourglass_top, color: AppColors.warning),
+                const SizedBox(width: 10),
+                const Expanded(
+                  child: Text(
+                    'Payment pending — this order is not confirmed yet.',
+                    style: TextStyle(fontWeight: FontWeight.w600, color: AppColors.inkSoft),
                   ),
-                  const SizedBox(width: 8),
-                  _PayNowButton(orderId: order.orderId),
-                ],
-              ),
+                ),
+                const SizedBox(width: 8),
+                _PayNowButton(orderId: order.orderId),
+              ],
             ),
           ),
-        const SizedBox(height: 12),
-        for (var i = 0; i < OrderStatusScreen._steps.length; i++)
-          _StatusStepTile(
-            label: _labelFor(OrderStatusScreen._steps[i]),
-            reached: stepIndex >= 0 && i <= stepIndex,
-            isLast: i == OrderStatusScreen._steps.length - 1,
+        Container(
+          padding: const EdgeInsets.all(18),
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(20),
+            border: Border.all(color: AppColors.outline),
           ),
-        const SizedBox(height: 16),
-        Text('Pickup', style: Theme.of(context).textTheme.titleMedium),
-        Text(order.pickupTime),
-        const SizedBox(height: 16),
-        Text('Items', style: Theme.of(context).textTheme.titleMedium),
-        for (final line in order.items)
-          ListTile(
-            contentPadding: EdgeInsets.zero,
-            title: Text('${line.quantity}× ${line.name} (${line.variant})'),
-            trailing: Text('RM${line.lineTotal.toStringAsFixed(2)}'),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              for (var i = 0; i < OrderStatusScreen._steps.length; i++)
+                _StatusStepNode(
+                  icon: OrderStatusScreen._stepIcons[i],
+                  label: _labelFor(OrderStatusScreen._steps[i]),
+                  reached: stepIndex >= 0 && i <= stepIndex,
+                  current: i == stepIndex,
+                  isLast: i == OrderStatusScreen._steps.length - 1,
+                ),
+            ],
           ),
-        const Divider(),
-        ListTile(
-          contentPadding: EdgeInsets.zero,
-          title: Text('Total', style: Theme.of(context).textTheme.titleMedium),
-          trailing: Text(
-            'RM${order.total.toStringAsFixed(2)}',
-            style: Theme.of(context).textTheme.titleMedium,
+        ),
+        const SizedBox(height: 20),
+        Container(
+          padding: const EdgeInsets.all(16),
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(20),
+            border: Border.all(color: AppColors.outline),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  const Icon(Icons.schedule, size: 18, color: AppColors.roast),
+                  const SizedBox(width: 8),
+                  Text('Pickup', style: Theme.of(context).textTheme.titleMedium),
+                  const Spacer(),
+                  Text(order.pickupTime, style: const TextStyle(fontWeight: FontWeight.w700)),
+                ],
+              ),
+              const Divider(height: 24),
+              Row(
+                children: [
+                  const Icon(Icons.receipt_long, size: 18, color: AppColors.roast),
+                  const SizedBox(width: 8),
+                  Text('Items', style: Theme.of(context).textTheme.titleMedium),
+                ],
+              ),
+              const SizedBox(height: 8),
+              for (final line in order.items)
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 4),
+                  child: Row(
+                    children: [
+                      Expanded(child: Text('${line.quantity}× ${line.name} (${line.variant})')),
+                      Text('RM${line.lineTotal.toStringAsFixed(2)}'),
+                    ],
+                  ),
+                ),
+              const Divider(height: 24),
+              Row(
+                children: [
+                  Text('Total', style: Theme.of(context).textTheme.titleMedium),
+                  const Spacer(),
+                  Text(
+                    'RM${order.total.toStringAsFixed(2)}',
+                    style: Theme.of(context).textTheme.headlineMedium?.copyWith(fontSize: 20),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 12),
+              Row(
+                children: [
+                  const Text('Payment: '),
+                  StatusPill.forStatus(order.paymentStatus),
+                ],
+              ),
+            ],
           ),
         ),
       ],
@@ -111,7 +181,7 @@ class _OrderStatusBody extends StatelessWidget {
       case OrderStatus.preparing:
         return 'Preparing';
       case OrderStatus.ready:
-        return 'Ready for pickup';
+        return 'Ready';
       case OrderStatus.completed:
         return 'Completed';
       case OrderStatus.unknown:
@@ -169,40 +239,73 @@ class _PayNowButtonState extends ConsumerState<_PayNowButton> {
   }
 }
 
-class _StatusStepTile extends StatelessWidget {
-  const _StatusStepTile({
+class _StatusStepNode extends StatelessWidget {
+  const _StatusStepNode({
+    required this.icon,
     required this.label,
     required this.reached,
+    required this.current,
     required this.isLast,
   });
 
+  final IconData icon;
   final String label;
   final bool reached;
+  final bool current;
   final bool isLast;
 
   @override
   Widget build(BuildContext context) {
-    final color = reached
-        ? Theme.of(context).colorScheme.primary
-        : Theme.of(context).colorScheme.outline;
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Column(
-          children: [
-            Icon(
-              reached ? Icons.check_circle : Icons.radio_button_unchecked,
-              color: color,
+    final color = reached ? AppColors.amberDark : AppColors.outline;
+    return Expanded(
+      child: Row(
+        children: [
+          Expanded(
+            child: Column(
+              children: [
+                Container(
+                  width: current ? 44 : 36,
+                  height: current ? 44 : 36,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: reached ? AppColors.amber : Colors.white,
+                    border: Border.all(color: color, width: current ? 2.5 : 1.5),
+                    boxShadow: current
+                        ? [
+                            BoxShadow(
+                              color: AppColors.amber.withValues(alpha: 0.4),
+                              blurRadius: 10,
+                              spreadRadius: 1,
+                            ),
+                          ]
+                        : null,
+                  ),
+                  child: Icon(
+                    icon,
+                    size: current ? 22 : 18,
+                    color: reached ? AppColors.ink : AppColors.inkSoft,
+                  ),
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  label,
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    fontSize: 11,
+                    fontWeight: current ? FontWeight.w800 : FontWeight.w600,
+                    color: reached ? AppColors.ink : AppColors.inkSoft,
+                  ),
+                ),
+              ],
             ),
-            if (!isLast) Container(width: 2, height: 24, color: color),
-          ],
-        ),
-        const SizedBox(width: 12),
-        Padding(
-          padding: const EdgeInsets.only(top: 2),
-          child: Text(label, style: Theme.of(context).textTheme.bodyLarge),
-        ),
-      ],
+          ),
+          if (!isLast)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 24),
+              child: Container(width: 16, height: 2, color: color),
+            ),
+        ],
+      ),
     );
   }
 }

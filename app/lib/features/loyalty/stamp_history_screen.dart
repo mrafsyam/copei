@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
+import '../../core/widgets/empty_state.dart';
+import '../../theme/app_colors.dart';
 import 'loyalty_models.dart';
 import 'loyalty_providers.dart';
 
@@ -20,13 +22,20 @@ class StampHistoryScreen extends ConsumerWidget {
             Center(child: Text('Could not load history: $error')),
         data: (transactions) {
           if (transactions.isEmpty) {
-            return const Center(child: Text('No stamp activity yet.'));
+            return const EmptyState(
+              icon: Icons.history,
+              title: 'No stamp activity yet.',
+              subtitle: 'Every order earns you stamps — start collecting!',
+            );
           }
-          return ListView(
+          return ListView.builder(
             padding: const EdgeInsets.all(16),
-            children: [
-              for (final txn in transactions) _TransactionTile(txn: txn),
-            ],
+            itemCount: transactions.length,
+            itemBuilder: (context, index) => _TransactionTile(
+              txn: transactions[index],
+              isFirst: index == 0,
+              isLast: index == transactions.length - 1,
+            ),
           );
         },
       ),
@@ -34,31 +43,97 @@ class StampHistoryScreen extends ConsumerWidget {
   }
 }
 
+/// A vertical timeline row: a dot + connecting line on the left, content
+/// on the right — reads as a running ledger rather than a flat list.
 class _TransactionTile extends StatelessWidget {
-  const _TransactionTile({required this.txn});
+  const _TransactionTile({
+    required this.txn,
+    required this.isFirst,
+    required this.isLast,
+  });
 
   final StampTransaction txn;
+  final bool isFirst;
+  final bool isLast;
 
   @override
   Widget build(BuildContext context) {
     final isEarned = txn.amount > 0;
+    final color = isEarned ? AppColors.success : AppColors.error;
     final date = DateFormat('d MMM yyyy, h:mm a').format(txn.createdAt);
-    return ListTile(
-      leading: Icon(
-        isEarned ? Icons.add_circle : Icons.remove_circle,
-        color: isEarned ? Colors.green : Colors.red,
-      ),
-      title: Text(
-        txn.description.isEmpty
-            ? (isEarned ? 'Stamps earned' : 'Stamps redeemed')
-            : txn.description,
-      ),
-      subtitle: Text(date),
-      trailing: Text(
-        '${isEarned ? '+' : ''}${txn.amount}',
-        style: Theme.of(context).textTheme.titleMedium?.copyWith(
-          color: isEarned ? Colors.green : Colors.red,
-        ),
+
+    return IntrinsicHeight(
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Column(
+            children: [
+              Container(
+                width: 2,
+                height: 8,
+                color: isFirst ? Colors.transparent : AppColors.outline,
+              ),
+              Container(
+                width: 30,
+                height: 30,
+                decoration: BoxDecoration(
+                  color: isEarned ? AppColors.successBg : AppColors.errorBg,
+                  shape: BoxShape.circle,
+                ),
+                child: Icon(
+                  isEarned ? Icons.add : Icons.remove,
+                  size: 16,
+                  color: color,
+                ),
+              ),
+              Expanded(
+                child: Container(
+                  width: 2,
+                  color: isLast ? Colors.transparent : AppColors.outline,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Padding(
+              padding: const EdgeInsets.only(bottom: 20, top: 6),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          txn.description.isEmpty
+                              ? (isEarned ? 'Stamps earned' : 'Stamps redeemed')
+                              : txn.description,
+                          style: Theme.of(context).textTheme.titleMedium,
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          date,
+                          style: Theme.of(
+                            context,
+                          ).textTheme.bodySmall?.copyWith(color: AppColors.inkSoft),
+                        ),
+                      ],
+                    ),
+                  ),
+                  Text(
+                    '${isEarned ? '+' : ''}${txn.amount}',
+                    style: TextStyle(
+                      color: color,
+                      fontWeight: FontWeight.w800,
+                      fontSize: 16,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }

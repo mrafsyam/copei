@@ -1,0 +1,112 @@
+import 'package:flutter/material.dart';
+
+import '../../theme/app_colors.dart';
+
+/// A small colored rounded-pill badge with an icon — used for order
+/// status, payment status, and similar short state labels wherever a
+/// plain `Text` felt flat.
+class StatusPill extends StatelessWidget {
+  const StatusPill({
+    super.key,
+    required this.label,
+    required this.color,
+    required this.background,
+    this.icon,
+  });
+
+  final String label;
+  final Color color;
+  final Color background;
+  final IconData? icon;
+
+  /// Common presets keyed by order/payment status strings from the
+  /// backend, so call sites don't each hand-pick colors.
+  factory StatusPill.forStatus(String status) {
+    switch (status) {
+      case 'Received':
+        return StatusPill(
+          label: status,
+          color: AppColors.warning,
+          background: AppColors.warningBg,
+          icon: Icons.inbox_rounded,
+        );
+      case 'Preparing':
+        return StatusPill(
+          label: status,
+          color: AppColors.amberDark,
+          background: AppColors.amberPale,
+          icon: Icons.local_cafe,
+        );
+      case 'Ready':
+        return StatusPill(
+          label: status,
+          color: AppColors.success,
+          background: AppColors.successBg,
+          icon: Icons.notifications_active,
+        );
+      case 'Completed':
+        return StatusPill(
+          label: status,
+          color: AppColors.inkSoft,
+          background: const Color(0xFFEDEAE3),
+          icon: Icons.check_circle,
+        );
+      case 'Paid':
+        return StatusPill(
+          label: status,
+          color: AppColors.success,
+          background: AppColors.successBg,
+          icon: Icons.verified,
+        );
+      case 'Refunded':
+        return StatusPill(
+          label: status,
+          color: AppColors.error,
+          background: AppColors.errorBg,
+          icon: Icons.undo,
+        );
+      case 'Pending':
+        return StatusPill(
+          label: status,
+          color: AppColors.warning,
+          background: AppColors.warningBg,
+          icon: Icons.hourglass_top,
+        );
+      default:
+        return StatusPill(
+          label: status,
+          color: AppColors.inkSoft,
+          background: const Color(0xFFEDEAE3),
+          icon: Icons.info_outline,
+        );
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+      decoration: BoxDecoration(
+        color: background,
+        borderRadius: BorderRadius.circular(30),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (icon != null) ...[
+            Icon(icon, size: 14, color: color),
+            const SizedBox(width: 6),
+          ],
+          Text(
+            label,
+            style: TextStyle(
+              color: color,
+              fontWeight: FontWeight.w700,
+              fontSize: 12.5,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}

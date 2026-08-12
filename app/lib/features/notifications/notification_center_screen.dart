@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
+import '../../core/widgets/empty_state.dart';
+import '../../theme/app_colors.dart';
 import 'dummy_notifications.dart';
 import 'notification_models.dart';
 import 'notification_providers.dart';
@@ -11,6 +13,13 @@ const _typeIcons = {
   'stamp_milestone': Icons.stars,
   'voucher_expiry': Icons.timer,
   'promotion': Icons.local_offer,
+};
+
+const _typeColors = {
+  'order_status': AppColors.amberDark,
+  'stamp_milestone': AppColors.success,
+  'voucher_expiry': AppColors.warning,
+  'promotion': AppColors.red,
 };
 
 /// In-app notification center (Phase 6). This is the real, working half
@@ -71,16 +80,23 @@ class _NotificationCenterScreenState extends ConsumerState<NotificationCenterScr
 
     return Column(
       children: [
-        Padding(
-          padding: const EdgeInsets.all(12),
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+          color: showDemo ? AppColors.amberPale : Colors.transparent,
           child: Row(
             children: [
+              if (showDemo) ...[
+                const Icon(Icons.visibility_outlined, size: 16, color: AppColors.roast),
+                const SizedBox(width: 6),
+              ],
               Expanded(
                 child: Text(
                   showDemo
                       ? 'Showing sample notifications (demo data)'
                       : 'Your notifications',
-                  style: Theme.of(context).textTheme.labelLarge,
+                  style: Theme.of(context).textTheme.labelLarge?.copyWith(
+                    color: showDemo ? AppColors.roast : AppColors.ink,
+                  ),
                 ),
               ),
               if (signedIn)
@@ -93,11 +109,12 @@ class _NotificationCenterScreenState extends ConsumerState<NotificationCenterScr
         ),
         if (!signedIn)
           const Padding(
-            padding: EdgeInsets.symmetric(horizontal: 16),
+            padding: EdgeInsets.fromLTRB(16, 12, 16, 0),
             child: Text(
               'Sign in to see your real notifications. This is sample data '
               'so you can see what the notification center looks like.',
               textAlign: TextAlign.center,
+              style: TextStyle(color: AppColors.inkSoft),
             ),
           ),
         if (loadError != null)
@@ -109,13 +126,17 @@ class _NotificationCenterScreenState extends ConsumerState<NotificationCenterScr
               textAlign: TextAlign.center,
             ),
           ),
-        const SizedBox(height: 8),
+        const SizedBox(height: 4),
         Expanded(
           child: list.isEmpty
-              ? const Center(child: Text('No notifications yet.'))
+              ? const EmptyState(
+                  icon: Icons.notifications_none,
+                  title: 'No notifications yet.',
+                )
               : ListView.separated(
+                  padding: const EdgeInsets.symmetric(vertical: 4),
                   itemCount: list.length,
-                  separatorBuilder: (_, _) => const Divider(height: 1),
+                  separatorBuilder: (_, _) => const Divider(height: 1, indent: 72),
                   itemBuilder: (context, index) => _NotificationTile(item: list[index]),
                 ),
         ),
@@ -131,13 +152,22 @@ class _NotificationTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final color = _typeColors[item.type] ?? AppColors.roast;
     return ListTile(
-      leading: Icon(_typeIcons[item.type] ?? Icons.notifications),
-      title: Text(item.title),
+      leading: Container(
+        width: 40,
+        height: 40,
+        decoration: BoxDecoration(
+          color: color.withValues(alpha: 0.14),
+          shape: BoxShape.circle,
+        ),
+        child: Icon(_typeIcons[item.type] ?? Icons.notifications, color: color, size: 20),
+      ),
+      title: Text(item.title, style: const TextStyle(fontWeight: FontWeight.w700)),
       subtitle: Text(item.body),
       trailing: Text(
         DateFormat('d MMM, h:mm a').format(item.createdAt.toLocal()),
-        style: Theme.of(context).textTheme.bodySmall,
+        style: Theme.of(context).textTheme.bodySmall?.copyWith(color: AppColors.inkSoft),
       ),
       isThreeLine: item.body.length > 40,
     );

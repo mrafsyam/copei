@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 
 import '../../core/outlet_info.dart';
+import '../../theme/app_colors.dart';
+import '../../theme/illustrations.dart';
 
 class VisitUsScreen extends StatelessWidget {
   const VisitUsScreen({super.key});
@@ -12,11 +14,43 @@ class VisitUsScreen extends StatelessWidget {
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
-          Text(OutletInfo.name, style: Theme.of(context).textTheme.headlineMedium),
-          const SizedBox(height: 16),
-          const _InfoRow(icon: Icons.location_on, label: OutletInfo.address),
-          const _InfoRow(icon: Icons.access_time, label: OutletInfo.hoursDisplay),
-          const _InfoRow(icon: Icons.phone, label: OutletInfo.phone),
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.symmetric(vertical: 28),
+            decoration: BoxDecoration(
+              gradient: const LinearGradient(
+                colors: AppColors.heroGradient,
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+              ),
+              borderRadius: BorderRadius.circular(24),
+            ),
+            child: Stack(
+              alignment: Alignment.center,
+              children: [
+                Positioned.fill(
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(24),
+                    child: BeanPattern(color: AppColors.ink, opacity: 0.08),
+                  ),
+                ),
+                Column(
+                  children: [
+                    const CopeiMark(size: 64, steam: true),
+                    const SizedBox(height: 12),
+                    Text(
+                      OutletInfo.name,
+                      style: Theme.of(context).textTheme.headlineMedium?.copyWith(fontSize: 21),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 20),
+          _InfoRow(icon: Icons.location_on, label: OutletInfo.address),
+          _InfoRow(icon: Icons.access_time, label: OutletInfo.hoursDisplay),
+          _InfoRow(icon: Icons.phone, label: OutletInfo.phone),
         ],
       ),
     );
@@ -31,14 +65,33 @@ class _InfoRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 8),
+    return Container(
+      margin: const EdgeInsets.only(bottom: 12),
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: AppColors.outline),
+      ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Icon(icon),
-          const SizedBox(width: 12),
-          Expanded(child: Text(label)),
+          Container(
+            width: 38,
+            height: 38,
+            decoration: BoxDecoration(
+              color: AppColors.amberPale,
+              borderRadius: BorderRadius.circular(12),
+            ),
+            child: Icon(icon, color: AppColors.roast, size: 20),
+          ),
+          const SizedBox(width: 14),
+          Expanded(
+            child: Padding(
+              padding: const EdgeInsets.only(top: 8),
+              child: Text(label),
+            ),
+          ),
         ],
       ),
     );

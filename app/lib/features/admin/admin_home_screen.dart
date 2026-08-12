@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../theme/app_colors.dart';
 import '../auth/auth_providers.dart';
 import 'admin_loyalty_config_screen.dart';
 import 'admin_menu_management_screen.dart';
@@ -23,36 +24,43 @@ class AdminHomeScreen extends ConsumerWidget {
       _AdminTile(
         icon: Icons.receipt_long,
         label: 'Order Queue',
+        color: AppColors.amberDark,
         builder: (_) => const AdminOrderQueueScreen(),
       ),
       _AdminTile(
         icon: Icons.restaurant_menu,
         label: 'Menu',
+        color: AppColors.roast,
         builder: (_) => const AdminMenuManagementScreen(),
       ),
       _AdminTile(
         icon: Icons.local_offer,
         label: 'Promotions',
+        color: AppColors.red,
         builder: (_) => const AdminPromotionsScreen(),
       ),
       _AdminTile(
         icon: Icons.stars,
         label: 'Loyalty & Rewards',
+        color: AppColors.success,
         builder: (_) => const AdminLoyaltyConfigScreen(),
       ),
       _AdminTile(
         icon: Icons.campaign,
         label: 'Notifications',
+        color: AppColors.warning,
         builder: (_) => const AdminNotificationsScreen(),
       ),
       _AdminTile(
         icon: Icons.bar_chart,
         label: 'Reports',
+        color: AppColors.espresso,
         builder: (_) => const AdminReportsScreen(),
       ),
     ];
 
     return Scaffold(
+      backgroundColor: AppColors.cream,
       appBar: AppBar(
         title: Text('Admin · ${staff.name.isEmpty ? staff.email : staff.name}'),
         actions: [
@@ -79,10 +87,16 @@ class AdminHomeScreen extends ConsumerWidget {
 }
 
 class _AdminTile {
-  _AdminTile({required this.icon, required this.label, required this.builder});
+  _AdminTile({
+    required this.icon,
+    required this.label,
+    required this.color,
+    required this.builder,
+  });
 
   final IconData icon;
   final String label;
+  final Color color;
   final WidgetBuilder builder;
 }
 
@@ -93,18 +107,39 @@ class _AdminTileButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Card(
+    return Material(
+      color: Colors.white,
+      borderRadius: BorderRadius.circular(20),
       child: InkWell(
+        borderRadius: BorderRadius.circular(20),
         onTap: () => Navigator.of(
           context,
         ).push(MaterialPageRoute<void>(builder: tile.builder)),
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Icon(tile.icon, size: 36),
-            const SizedBox(height: 8),
-            Text(tile.label, textAlign: TextAlign.center),
-          ],
+        child: Container(
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(20),
+            border: Border.all(color: AppColors.outline),
+          ),
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Container(
+                width: 52,
+                height: 52,
+                decoration: BoxDecoration(
+                  color: tile.color.withValues(alpha: 0.12),
+                  shape: BoxShape.circle,
+                ),
+                child: Icon(tile.icon, size: 26, color: tile.color),
+              ),
+              const SizedBox(height: 10),
+              Text(
+                tile.label,
+                textAlign: TextAlign.center,
+                style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13),
+              ),
+            ],
+          ),
         ),
       ),
     );

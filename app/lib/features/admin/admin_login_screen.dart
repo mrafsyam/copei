@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/widgets/button_spinner.dart';
+import '../../theme/app_colors.dart';
+import '../../theme/illustrations.dart';
 import '../auth/auth_providers.dart';
 
 /// Staff sign-in for the admin panel. Reuses the same Firebase project and
@@ -58,6 +60,7 @@ class _AdminLoginScreenState extends ConsumerState<AdminLoginScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
+      backgroundColor: AppColors.cream,
       appBar: AppBar(title: const Text('Staff Sign In')),
       body: Center(
         child: ConstrainedBox(
@@ -68,12 +71,19 @@ class _AdminLoginScreenState extends ConsumerState<AdminLoginScreen> {
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                const Icon(Icons.admin_panel_settings, size: 48),
-                const SizedBox(height: 8),
+                const Center(child: CopeiMark(size: 72)),
+                const SizedBox(height: 14),
                 Text(
                   'Copei Coffee Admin',
                   style: Theme.of(context).textTheme.titleLarge,
                   textAlign: TextAlign.center,
+                ),
+                Text(
+                  'Staff access only',
+                  textAlign: TextAlign.center,
+                  style: Theme.of(
+                    context,
+                  ).textTheme.bodySmall?.copyWith(color: AppColors.inkSoft),
                 ),
                 const SizedBox(height: 24),
                 TextField(

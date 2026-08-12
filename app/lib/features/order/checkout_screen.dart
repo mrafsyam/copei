@@ -9,6 +9,8 @@ import 'package:url_launcher/url_launcher.dart';
 import '../../core/api_client.dart';
 import '../../core/outlet_info.dart';
 import '../../core/widgets/button_spinner.dart';
+import '../../core/widgets/section_header.dart';
+import '../../theme/app_colors.dart';
 import '../auth/auth_providers.dart';
 import '../auth/member_registration_service.dart';
 import '../auth/sign_in_chooser_screen.dart';
@@ -56,102 +58,174 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
         padding: const EdgeInsets.all(16),
         children: [
           if (user == null) _buildSignInNudge(context),
-          if (user == null) _buildGuestFields() else _buildMemberInfo(user),
+          _SectionCard(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                SectionHeader(
+                  icon: user == null ? Icons.person_outline : Icons.verified_user,
+                  title: user == null ? 'Your details' : 'Signed in',
+                ),
+                if (user == null) _buildGuestFields() else _buildMemberInfo(user),
+              ],
+            ),
+          ),
           if (user != null) ...[
-            const SizedBox(height: 16),
+            const SizedBox(height: 14),
             _buildVoucherSelector(context, ref),
           ],
-          const SizedBox(height: 24),
-          Text('Pickup time', style: Theme.of(context).textTheme.titleMedium),
-          RadioListTile<_PickupMode>(
-            contentPadding: EdgeInsets.zero,
-            title: const Text('ASAP'),
-            value: _PickupMode.asap,
-            groupValue: _pickupMode,
-            onChanged: (mode) => setState(() => _pickupMode = mode!),
-          ),
-          RadioListTile<_PickupMode>(
-            contentPadding: EdgeInsets.zero,
-            title: Text(
-              _scheduledTime == null
-                  ? 'Schedule for later'
-                  : 'Pickup at ${_scheduledTime!.format(context)}',
-            ),
-            value: _PickupMode.scheduled,
-            groupValue: _pickupMode,
-            onChanged: (mode) async {
-              final picked = await _pickScheduledTime(context);
-              if (picked != null) {
-                setState(() {
-                  _pickupMode = _PickupMode.scheduled;
-                  _scheduledTime = picked;
-                });
-              }
-            },
-          ),
-          Text(
-            'Outlet hours: ${OutletInfo.hoursDisplay}',
-            style: Theme.of(context).textTheme.bodySmall,
-          ),
-          const SizedBox(height: 24),
-          Text('Order summary', style: Theme.of(context).textTheme.titleMedium),
-          for (final line in cartLines)
-            ListTile(
-              contentPadding: EdgeInsets.zero,
-              title: Text('${line.quantity}× ${line.name} (${line.variant})'),
-              trailing: Text('RM${line.lineTotal.toStringAsFixed(2)}'),
-            ),
-          if (estimatedDiscount > 0)
-            ListTile(
-              contentPadding: EdgeInsets.zero,
-              title: const Text('Voucher discount'),
-              trailing: Text('-RM${estimatedDiscount.toStringAsFixed(2)}'),
-            ),
-          const Divider(),
-          ListTile(
-            contentPadding: EdgeInsets.zero,
-            title: Text('Total', style: Theme.of(context).textTheme.titleMedium),
-            trailing: Text(
-              'RM${estimatedTotal.toStringAsFixed(2)}',
-              style: Theme.of(context).textTheme.titleMedium,
+          const SizedBox(height: 14),
+          _SectionCard(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const SectionHeader(icon: Icons.schedule, title: 'Pickup time'),
+                RadioListTile<_PickupMode>(
+                  contentPadding: EdgeInsets.zero,
+                  title: const Text('ASAP'),
+                  value: _PickupMode.asap,
+                  groupValue: _pickupMode,
+                  activeColor: AppColors.amberDark,
+                  onChanged: (mode) => setState(() => _pickupMode = mode!),
+                ),
+                RadioListTile<_PickupMode>(
+                  contentPadding: EdgeInsets.zero,
+                  title: Text(
+                    _scheduledTime == null
+                        ? 'Schedule for later'
+                        : 'Pickup at ${_scheduledTime!.format(context)}',
+                  ),
+                  value: _PickupMode.scheduled,
+                  groupValue: _pickupMode,
+                  activeColor: AppColors.amberDark,
+                  onChanged: (mode) async {
+                    final picked = await _pickScheduledTime(context);
+                    if (picked != null) {
+                      setState(() {
+                        _pickupMode = _PickupMode.scheduled;
+                        _scheduledTime = picked;
+                      });
+                    }
+                  },
+                ),
+                Text(
+                  'Outlet hours: ${OutletInfo.hoursDisplay}',
+                  style: Theme.of(context).textTheme.bodySmall,
+                ),
+              ],
             ),
           ),
-          if (estimatedDiscount > 0)
-            Text(
-              'Final discount is confirmed by the server when you place the order.',
-              style: Theme.of(context).textTheme.bodySmall,
+          const SizedBox(height: 14),
+          _SectionCard(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const SectionHeader(icon: Icons.receipt_long, title: 'Order summary'),
+                for (final line in cartLines)
+                  Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 4),
+                    child: Row(
+                      children: [
+                        Expanded(child: Text('${line.quantity}× ${line.name} (${line.variant})')),
+                        Text('RM${line.lineTotal.toStringAsFixed(2)}'),
+                      ],
+                    ),
+                  ),
+                if (estimatedDiscount > 0)
+                  Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 4),
+                    child: Row(
+                      children: [
+                        const Expanded(
+                          child: Text(
+                            'Voucher discount',
+                            style: TextStyle(color: AppColors.success, fontWeight: FontWeight.w700),
+                          ),
+                        ),
+                        Text(
+                          '-RM${estimatedDiscount.toStringAsFixed(2)}',
+                          style: const TextStyle(color: AppColors.success, fontWeight: FontWeight.w700),
+                        ),
+                      ],
+                    ),
+                  ),
+                const Divider(),
+                Row(
+                  children: [
+                    Text('Total', style: Theme.of(context).textTheme.titleMedium),
+                    const Spacer(),
+                    Text(
+                      'RM${estimatedTotal.toStringAsFixed(2)}',
+                      style: Theme.of(context).textTheme.headlineMedium?.copyWith(fontSize: 20),
+                    ),
+                  ],
+                ),
+                if (estimatedDiscount > 0)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 4),
+                    child: Text(
+                      'Final discount is confirmed by the server when you place the order.',
+                      style: Theme.of(context).textTheme.bodySmall,
+                    ),
+                  ),
+              ],
             ),
+          ),
           if (_errorMessage != null) ...[
             const SizedBox(height: 12),
-            Text(
-              _errorMessage!,
-              style: TextStyle(color: Theme.of(context).colorScheme.error),
+            Container(
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: AppColors.errorBg,
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: Text(
+                _errorMessage!,
+                style: const TextStyle(color: AppColors.error, fontWeight: FontWeight.w600),
+              ),
             ),
           ],
-          const SizedBox(height: 16),
+          const SizedBox(height: 20),
           FilledButton(
             onPressed: _isPlacingOrder ? null : _placeOrder,
+            style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(54)),
             child: _isPlacingOrder
                 ? const ButtonSpinner()
                 : const Text('Place order'),
           ),
+          const SizedBox(height: 12),
         ],
       ),
     );
   }
 
   Widget _buildSignInNudge(BuildContext context) {
-    return Card(
-      margin: const EdgeInsets.only(bottom: 16),
-      child: ListTile(
-        leading: const Icon(Icons.stars),
-        title: const Text('Sign in to earn stamp points on this order'),
-        trailing: FilledButton(
-          onPressed: () => Navigator.of(context).push(
-            MaterialPageRoute<void>(builder: (_) => const SignInChooserScreen()),
-          ),
-          child: const Text('Sign in'),
+    return Container(
+      margin: const EdgeInsets.only(bottom: 14),
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        gradient: const LinearGradient(
+          colors: [AppColors.amberLight, AppColors.amber],
         ),
+        borderRadius: BorderRadius.circular(18),
+      ),
+      child: Row(
+        children: [
+          const Icon(Icons.stars, color: AppColors.ink),
+          const SizedBox(width: 10),
+          const Expanded(
+            child: Text(
+              'Sign in to earn stamp points on this order',
+              style: TextStyle(fontWeight: FontWeight.w700, color: AppColors.ink),
+            ),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(context).push(
+              MaterialPageRoute<void>(builder: (_) => const SignInChooserScreen()),
+            ),
+            child: const Text('Sign in'),
+          ),
+        ],
       ),
     );
   }
@@ -160,8 +234,6 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text('Your details', style: Theme.of(context).textTheme.titleMedium),
-        const SizedBox(height: 8),
         TextField(
           controller: _guestNameController,
           decoration: const InputDecoration(labelText: 'Name'),
@@ -182,7 +254,7 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
   Widget _buildMemberInfo(User user) {
     return ListTile(
       contentPadding: EdgeInsets.zero,
-      leading: const Icon(Icons.check_circle, color: Colors.green),
+      leading: const Icon(Icons.check_circle, color: AppColors.success),
       title: Text(user.displayName ?? user.email ?? user.phoneNumber ?? 'Member'),
       subtitle: const Text("You'll earn Copei Stamp points on this order."),
     );
@@ -195,25 +267,28 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
       error: (error, _) => const SizedBox.shrink(),
       data: (vouchers) {
         if (vouchers.isEmpty) return const SizedBox.shrink();
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text('Apply a voucher', style: Theme.of(context).textTheme.titleMedium),
-            DropdownButton<Voucher?>(
-              isExpanded: true,
-              value: _selectedVoucher,
-              hint: const Text('None'),
-              items: [
-                const DropdownMenuItem<Voucher?>(value: null, child: Text('None')),
-                for (final voucher in vouchers)
-                  DropdownMenuItem<Voucher?>(
-                    value: voucher,
-                    child: Text('${voucher.displayName} (${voucher.code})'),
-                  ),
-              ],
-              onChanged: (voucher) => setState(() => _selectedVoucher = voucher),
-            ),
-          ],
+        return _SectionCard(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const SectionHeader(icon: Icons.local_offer, title: 'Apply a voucher'),
+              DropdownButton<Voucher?>(
+                isExpanded: true,
+                value: _selectedVoucher,
+                hint: const Text('None'),
+                underline: const SizedBox.shrink(),
+                items: [
+                  const DropdownMenuItem<Voucher?>(value: null, child: Text('None')),
+                  for (final voucher in vouchers)
+                    DropdownMenuItem<Voucher?>(
+                      value: voucher,
+                      child: Text('${voucher.displayName} (${voucher.code})'),
+                    ),
+                ],
+                onChanged: (voucher) => setState(() => _selectedVoucher = voucher),
+              ),
+            ],
+          ),
         );
       },
     );
@@ -346,5 +421,26 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
       // from the order-status screen, so this is deliberately swallowed
       // rather than blocking navigation there.
     }
+  }
+}
+
+class _SectionCard extends StatelessWidget {
+  const _SectionCard({required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: double.infinity,
+      margin: const EdgeInsets.only(bottom: 4),
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: AppColors.outline),
+      ),
+      child: child,
+    );
   }
 }

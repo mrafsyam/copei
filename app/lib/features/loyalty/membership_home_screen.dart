@@ -3,11 +3,14 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 
+import '../../core/widgets/section_header.dart';
+import '../../theme/app_colors.dart';
 import '../auth/auth_providers.dart';
 import 'loyalty_models.dart';
 import 'loyalty_providers.dart';
 import 'rewards_catalog_screen.dart';
 import 'stamp_history_screen.dart';
+import 'stamp_progress_card.dart';
 
 class MembershipHomeScreen extends ConsumerWidget {
   const MembershipHomeScreen({super.key});
@@ -25,94 +28,94 @@ class MembershipHomeScreen extends ConsumerWidget {
           : ListView(
               padding: const EdgeInsets.all(16),
               children: [
-                Center(
+                profileAsync.when(
+                  loading: () => const StampProgressCard(stampBalance: 0),
+                  error: (e, _) => const StampProgressCard(stampBalance: 0),
+                  data: (profile) =>
+                      StampProgressCard(stampBalance: profile?.stampBalance ?? 0),
+                ),
+                const SizedBox(height: 20),
+                Container(
+                  padding: const EdgeInsets.all(20),
+                  decoration: BoxDecoration(
+                    color: Colors.white,
+                    borderRadius: BorderRadius.circular(20),
+                    border: Border.all(color: AppColors.outline),
+                  ),
                   child: Column(
                     children: [
                       Container(
-                        padding: const EdgeInsets.all(16),
+                        padding: const EdgeInsets.all(12),
                         decoration: BoxDecoration(
-                          color: Colors.white,
+                          border: Border.all(color: AppColors.outline),
                           borderRadius: BorderRadius.circular(16),
-                          border: Border.all(
-                            color: Theme.of(context).colorScheme.outline,
-                          ),
                         ),
                         child: QrImageView(
                           data: user.uid,
-                          size: 160,
+                          size: 150,
                           backgroundColor: Colors.white,
-                        ),
-                      ),
-                      const SizedBox(height: 8),
-                      Text(
-                        'Show this at the counter',
-                        style: Theme.of(context).textTheme.bodySmall,
-                      ),
-                    ],
-                  ),
-                ),
-                const SizedBox(height: 24),
-                Card(
-                  child: Padding(
-                    padding: const EdgeInsets.all(16),
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        Text(
-                          'Stamp balance',
-                          style: Theme.of(context).textTheme.titleMedium,
-                        ),
-                        profileAsync.when(
-                          loading: () => const CircularProgressIndicator(),
-                          error: (e, _) => const Text('—'),
-                          data: (profile) => Text(
-                            '${profile?.stampBalance ?? 0} stamps',
-                            style: Theme.of(context).textTheme.headlineMedium,
+                          eyeStyle: const QrEyeStyle(
+                            eyeShape: QrEyeShape.square,
+                            color: AppColors.ink,
+                          ),
+                          dataModuleStyle: const QrDataModuleStyle(
+                            dataModuleShape: QrDataModuleShape.square,
+                            color: AppColors.roast,
                           ),
                         ),
-                      ],
-                    ),
+                      ),
+                      const SizedBox(height: 10),
+                      Text(
+                        'Show this at the counter',
+                        style: Theme.of(
+                          context,
+                        ).textTheme.bodySmall?.copyWith(color: AppColors.inkSoft),
+                      ),
+                    ],
                   ),
                 ),
                 const SizedBox(height: 16),
                 Row(
                   children: [
                     Expanded(
-                      child: OutlinedButton(
-                        onPressed: () => Navigator.of(context).push(
+                      child: _ActionButton(
+                        icon: Icons.card_giftcard,
+                        label: 'Redeem rewards',
+                        onTap: () => Navigator.of(context).push(
                           MaterialPageRoute<void>(
                             builder: (_) => const RewardsCatalogScreen(),
                           ),
                         ),
-                        child: const Text('Redeem rewards'),
                       ),
                     ),
                     const SizedBox(width: 12),
                     Expanded(
-                      child: OutlinedButton(
-                        onPressed: () => Navigator.of(context).push(
+                      child: _ActionButton(
+                        icon: Icons.history,
+                        label: 'History',
+                        onTap: () => Navigator.of(context).push(
                           MaterialPageRoute<void>(
                             builder: (_) => const StampHistoryScreen(),
                           ),
                         ),
-                        child: const Text('History'),
                       ),
                     ),
                   ],
                 ),
                 const SizedBox(height: 24),
-                Text(
-                  'Active vouchers',
-                  style: Theme.of(context).textTheme.titleLarge,
-                ),
-                const SizedBox(height: 8),
+                const SectionHeader(icon: Icons.local_offer, title: 'Active vouchers'),
                 vouchersAsync.when(
                   loading: () => const Center(child: CircularProgressIndicator()),
                   error: (e, _) => Text('Could not load vouchers: $e'),
                   data: (vouchers) {
                     final active = vouchers.where((v) => v.isUsable).toList();
                     if (active.isEmpty) {
-                      return const Text('No active vouchers right now.');
+                      return Text(
+                        'No active vouchers right now.',
+                        style: Theme.of(
+                          context,
+                        ).textTheme.bodyMedium?.copyWith(color: AppColors.inkSoft),
+                      );
                     }
                     return Column(
                       children: [
@@ -128,6 +131,40 @@ class MembershipHomeScreen extends ConsumerWidget {
   }
 }
 
+class _ActionButton extends StatelessWidget {
+  const _ActionButton({required this.icon, required this.label, required this.onTap});
+
+  final IconData icon;
+  final String label;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: Colors.white,
+      borderRadius: BorderRadius.circular(16),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(16),
+        onTap: onTap,
+        child: Container(
+          padding: const EdgeInsets.symmetric(vertical: 14),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(color: AppColors.outline),
+          ),
+          child: Column(
+            children: [
+              Icon(icon, color: AppColors.roast),
+              const SizedBox(height: 6),
+              Text(label, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13)),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 class _VoucherTile extends StatelessWidget {
   const _VoucherTile({required this.voucher});
 
@@ -136,12 +173,44 @@ class _VoucherTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final validUntil = DateFormat('d MMM yyyy').format(voucher.validUntil);
-    return Card(
+    return Container(
       margin: const EdgeInsets.only(bottom: 12),
-      child: ListTile(
-        leading: const Icon(Icons.local_offer),
-        title: Text(voucher.displayName),
-        subtitle: Text('Code ${voucher.code} — valid until $validUntil'),
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: AppColors.outline),
+        color: Colors.white,
+      ),
+      child: Row(
+        children: [
+          Container(
+            width: 56,
+            alignment: Alignment.center,
+            padding: const EdgeInsets.symmetric(vertical: 16),
+            decoration: BoxDecoration(
+              color: AppColors.amberPale,
+              borderRadius: const BorderRadius.horizontal(left: Radius.circular(16)),
+            ),
+            child: const Icon(Icons.local_offer, color: AppColors.roast),
+          ),
+          Expanded(
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(voucher.displayName, style: Theme.of(context).textTheme.titleMedium),
+                  const SizedBox(height: 2),
+                  Text(
+                    'Code ${voucher.code} — valid until $validUntil',
+                    style: Theme.of(
+                      context,
+                    ).textTheme.bodySmall?.copyWith(color: AppColors.inkSoft),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }

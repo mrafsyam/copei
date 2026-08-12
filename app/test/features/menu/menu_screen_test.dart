@@ -65,8 +65,10 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.text('Latte'), findsOneWidget);
-    expect(find.text('Tea'), findsOneWidget);
+    // "Latte"/"Tea" each appear twice now: once as a category filter chip,
+    // once as the section header above that category's items.
+    expect(find.text('Latte'), findsNWidgets(2));
+    expect(find.text('Tea'), findsNWidgets(2));
     expect(find.text('Iced Latte'), findsOneWidget);
     expect(find.text('Milk Tea'), findsOneWidget);
   });
@@ -83,7 +85,7 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.text('No items on the menu yet — check back soon.'), findsOneWidget);
+    expect(find.text('No items on the menu yet'), findsOneWidget);
   });
 
   testWidgets('shows an error message when the fetch fails', (tester) async {

@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
 import '../../core/widgets/button_spinner.dart';
+import '../../theme/app_colors.dart';
 import 'auth_providers.dart';
 import 'models.dart';
 
@@ -211,14 +212,52 @@ class _EmailSignInScreenState extends ConsumerState<EmailSignInScreen>
     showDialog<void>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('Welcome to Copei Coffee Club!'),
-        content: Text(
-          "You've received a Buy 1 Free 1 voucher (code ${v.code}), "
-          'valid until $validUntil.',
+        title: Column(
+          children: [
+            Container(
+              width: 64,
+              height: 64,
+              decoration: const BoxDecoration(
+                shape: BoxShape.circle,
+                gradient: LinearGradient(colors: AppColors.heroGradient),
+              ),
+              child: const Icon(Icons.celebration, color: AppColors.ink, size: 32),
+            ),
+            const SizedBox(height: 12),
+            const Text('Welcome to Copei Coffee Club!', textAlign: TextAlign.center),
+          ],
+        ),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              "You've received a Buy 1 Free 1 voucher, valid until $validUntil.",
+              textAlign: TextAlign.center,
+            ),
+            const SizedBox(height: 12),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+              decoration: BoxDecoration(
+                color: AppColors.amberPale,
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: AppColors.amberDark, style: BorderStyle.solid),
+              ),
+              child: Text(
+                v.code,
+                style: const TextStyle(
+                  fontWeight: FontWeight.w900,
+                  fontSize: 18,
+                  letterSpacing: 2,
+                  color: AppColors.roast,
+                ),
+              ),
+            ),
+          ],
         ),
         actions: [
-          TextButton(
+          FilledButton(
             onPressed: () => Navigator.of(context).pop(),
+            style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(44)),
             child: const Text('Nice!'),
           ),
         ],
