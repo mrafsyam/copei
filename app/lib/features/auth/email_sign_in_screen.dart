@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
 import '../../core/widgets/button_spinner.dart';
+import '../../l10n/gen/app_localizations.dart';
 import '../../theme/app_colors.dart';
 import 'auth_providers.dart';
 import 'models.dart';
@@ -42,6 +43,7 @@ class _EmailSignInScreenState extends ConsumerState<EmailSignInScreen>
   Widget build(BuildContext context) {
     final state = ref.watch(authControllerProvider);
     final isLoading = state.isLoading;
+    final l10n = AppLocalizations.of(context)!;
 
     ref.listen<AsyncValue<WelcomeVoucher?>>(authControllerProvider, (
       previous,
@@ -63,20 +65,20 @@ class _EmailSignInScreenState extends ConsumerState<EmailSignInScreen>
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Sign in'),
+        title: Text(l10n.signInTitle),
         bottom: TabBar(
           controller: _tabController,
-          tabs: const [Tab(text: 'Sign In'), Tab(text: 'Sign Up')],
+          tabs: [Tab(text: l10n.emailSignInTab), Tab(text: l10n.emailSignUpTab)],
         ),
       ),
       body: TabBarView(
         controller: _tabController,
-        children: [_buildSignInForm(isLoading), _buildSignUpForm(isLoading)],
+        children: [_buildSignInForm(isLoading, l10n), _buildSignUpForm(isLoading, l10n)],
       ),
     );
   }
 
-  Widget _buildSignInForm(bool isLoading) {
+  Widget _buildSignInForm(bool isLoading, AppLocalizations l10n) {
     return Padding(
       padding: const EdgeInsets.all(16),
       child: Column(
@@ -85,29 +87,29 @@ class _EmailSignInScreenState extends ConsumerState<EmailSignInScreen>
           TextField(
             controller: _emailController,
             keyboardType: TextInputType.emailAddress,
-            decoration: const InputDecoration(labelText: 'Email'),
+            decoration: InputDecoration(labelText: l10n.commonEmail),
           ),
           const SizedBox(height: 12),
           TextField(
             controller: _passwordController,
             obscureText: true,
-            decoration: const InputDecoration(labelText: 'Password'),
+            decoration: InputDecoration(labelText: l10n.passwordLabel),
           ),
           const SizedBox(height: 16),
           FilledButton(
             onPressed: isLoading ? null : _submitSignIn,
-            child: isLoading ? const ButtonSpinner() : const Text('Sign In'),
+            child: isLoading ? const ButtonSpinner() : Text(l10n.emailSignInTab),
           ),
           TextButton(
             onPressed: isLoading ? null : _showForgotPasswordDialog,
-            child: const Text('Forgot password?'),
+            child: Text(l10n.forgotPassword),
           ),
         ],
       ),
     );
   }
 
-  Widget _buildSignUpForm(bool isLoading) {
+  Widget _buildSignUpForm(bool isLoading, AppLocalizations l10n) {
     return Padding(
       padding: const EdgeInsets.all(16),
       child: Column(
@@ -115,33 +117,33 @@ class _EmailSignInScreenState extends ConsumerState<EmailSignInScreen>
         children: [
           TextField(
             controller: _nameController,
-            decoration: const InputDecoration(labelText: 'Name'),
+            decoration: InputDecoration(labelText: l10n.commonName),
           ),
           const SizedBox(height: 12),
           TextField(
             controller: _emailController,
             keyboardType: TextInputType.emailAddress,
-            decoration: const InputDecoration(labelText: 'Email'),
+            decoration: InputDecoration(labelText: l10n.commonEmail),
           ),
           const SizedBox(height: 12),
           TextField(
             controller: _phoneController,
             keyboardType: TextInputType.phone,
-            decoration: const InputDecoration(
-              labelText: 'Phone (optional)',
-              hintText: '+60123456789',
+            decoration: InputDecoration(
+              labelText: l10n.phoneOptionalLabel,
+              hintText: l10n.phoneNumberHint,
             ),
           ),
           const SizedBox(height: 12),
           TextField(
             controller: _passwordController,
             obscureText: true,
-            decoration: const InputDecoration(labelText: 'Password'),
+            decoration: InputDecoration(labelText: l10n.passwordLabel),
           ),
           const SizedBox(height: 16),
           FilledButton(
             onPressed: isLoading ? null : _submitSignUp,
-            child: isLoading ? const ButtonSpinner() : const Text('Sign Up'),
+            child: isLoading ? const ButtonSpinner() : Text(l10n.emailSignUpTab),
           ),
         ],
       ),
@@ -171,22 +173,23 @@ class _EmailSignInScreenState extends ConsumerState<EmailSignInScreen>
   }
 
   void _showForgotPasswordDialog() {
+    final l10n = AppLocalizations.of(context)!;
     final resetEmailController = TextEditingController(
       text: _emailController.text,
     );
     showDialog<void>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('Reset password'),
+        title: Text(l10n.resetPasswordTitle),
         content: TextField(
           controller: resetEmailController,
           keyboardType: TextInputType.emailAddress,
-          decoration: const InputDecoration(labelText: 'Email'),
+          decoration: InputDecoration(labelText: l10n.commonEmail),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(context).pop(),
-            child: const Text('Cancel'),
+            child: Text(l10n.commonCancel),
           ),
           FilledButton(
             onPressed: () {
@@ -195,12 +198,10 @@ class _EmailSignInScreenState extends ConsumerState<EmailSignInScreen>
                   .sendPasswordResetEmail(resetEmailController.text.trim());
               Navigator.of(context).pop();
               ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(
-                  content: Text('Password reset email sent, if that account exists.'),
-                ),
+                SnackBar(content: Text(l10n.resetEmailSentSnackbar)),
               );
             },
-            child: const Text('Send reset link'),
+            child: Text(l10n.sendResetLink),
           ),
         ],
       ),
@@ -208,6 +209,7 @@ class _EmailSignInScreenState extends ConsumerState<EmailSignInScreen>
   }
 
   void _showWelcomeVoucherDialog(BuildContext context, WelcomeVoucher v) {
+    final l10n = AppLocalizations.of(context)!;
     final validUntil = DateFormat('d MMM yyyy').format(v.validUntil.toLocal());
     showDialog<void>(
       context: context,
@@ -224,14 +226,14 @@ class _EmailSignInScreenState extends ConsumerState<EmailSignInScreen>
               child: const Icon(Icons.celebration, color: AppColors.ink, size: 32),
             ),
             const SizedBox(height: 12),
-            const Text('Welcome to Copei Coffee Club!', textAlign: TextAlign.center),
+            Text(l10n.welcomeVoucherTitle, textAlign: TextAlign.center),
           ],
         ),
         content: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
             Text(
-              "You've received a Buy 1 Free 1 voucher, valid until $validUntil.",
+              l10n.welcomeVoucherBody(validUntil),
               textAlign: TextAlign.center,
             ),
             const SizedBox(height: 12),
@@ -258,7 +260,7 @@ class _EmailSignInScreenState extends ConsumerState<EmailSignInScreen>
           FilledButton(
             onPressed: () => Navigator.of(context).pop(),
             style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(44)),
-            child: const Text('Nice!'),
+            child: Text(l10n.commonNice),
           ),
         ],
       ),

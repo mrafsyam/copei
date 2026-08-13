@@ -33,10 +33,13 @@ abstract final class AppColors {
   static const Color latte = Color(0xFFC98A4B);
   static const Color milkFoam = Color(0xFFFFF1DC);
 
-  // Status
-  static const Color success = Color(0xFF2E7D32);
+  // Status — darkened a notch below the "obvious" shade so text/icons in
+  // these colors clear WCAG AA's 4.5:1 contrast ratio against their *Bg
+  // pair at the small (12-13px) sizes status pills actually render at;
+  // the lighter originals only cleared the "large text" 3:1 bar.
+  static const Color success = Color(0xFF29702D); // was 0xFF2E7D32
   static const Color successBg = Color(0xFFE3F2E3);
-  static const Color warning = Color(0xFFB26A00);
+  static const Color warning = Color(0xFF975A00); // was 0xFFB26A00
   static const Color warningBg = Color(0xFFFCEACC);
   static const Color error = Color(0xFFC62828);
   static const Color errorBg = Color(0xFFFBE3E1);

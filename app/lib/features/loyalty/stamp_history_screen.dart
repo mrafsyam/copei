@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
 import '../../core/widgets/empty_state.dart';
+import '../../l10n/gen/app_localizations.dart';
 import '../../theme/app_colors.dart';
 import 'loyalty_models.dart';
 import 'loyalty_providers.dart';
@@ -13,19 +14,20 @@ class StampHistoryScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final historyAsync = ref.watch(stampHistoryProvider);
+    final l10n = AppLocalizations.of(context)!;
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Stamp History')),
+      appBar: AppBar(title: Text(l10n.stampHistoryTitle)),
       body: historyAsync.when(
         loading: () => const Center(child: CircularProgressIndicator()),
         error: (error, _) =>
-            Center(child: Text('Could not load history: $error')),
+            Center(child: Text(l10n.stampHistoryLoadError(error.toString()))),
         data: (transactions) {
           if (transactions.isEmpty) {
-            return const EmptyState(
+            return EmptyState(
               icon: Icons.history,
-              title: 'No stamp activity yet.',
-              subtitle: 'Every order earns you stamps — start collecting!',
+              title: l10n.stampHistoryEmptyTitle,
+              subtitle: l10n.stampHistoryEmptySubtitle,
             );
           }
           return ListView.builder(
@@ -58,6 +60,7 @@ class _TransactionTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
     final isEarned = txn.amount > 0;
     final color = isEarned ? AppColors.success : AppColors.error;
     final date = DateFormat('d MMM yyyy, h:mm a').format(txn.createdAt);
@@ -107,7 +110,7 @@ class _TransactionTile extends StatelessWidget {
                       children: [
                         Text(
                           txn.description.isEmpty
-                              ? (isEarned ? 'Stamps earned' : 'Stamps redeemed')
+                              ? (isEarned ? l10n.stampsEarned : l10n.stampsRedeemed)
                               : txn.description,
                           style: Theme.of(context).textTheme.titleMedium,
                         ),

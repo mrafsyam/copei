@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../l10n/gen/app_localizations.dart';
 import '../../theme/app_colors.dart';
 import '../../theme/illustrations.dart';
 
@@ -17,6 +18,7 @@ class StampProgressCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
     final currentMilestone = (stampBalance ~/ _milestoneSize) * _milestoneSize;
     final nextMilestone = currentMilestone + _milestoneSize;
     final intoMilestone = stampBalance - currentMilestone;
@@ -50,9 +52,9 @@ class StampProgressCard extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Text(
-                      'STAMP BALANCE',
-                      style: TextStyle(
+                    Text(
+                      l10n.stampBalanceLabel,
+                      style: const TextStyle(
                         color: AppColors.milkFoam,
                         fontWeight: FontWeight.w700,
                         fontSize: 11,
@@ -88,8 +90,8 @@ class StampProgressCard extends StatelessWidget {
           const SizedBox(height: 8),
           Text(
             remaining == _milestoneSize
-                ? "Order your first stamp toward a treat!"
-                : '$remaining stamp${remaining == 1 ? '' : 's'} to your next milestone treat',
+                ? l10n.firstStampCta
+                : l10n.stampsToMilestone(remaining),
             style: const TextStyle(
               color: AppColors.milkFoam,
               fontWeight: FontWeight.w600,

@@ -1,15 +1,26 @@
 import 'package:copei_coffee/features/cart/cart_models.dart';
 import 'package:copei_coffee/features/cart/cart_providers.dart';
 import 'package:copei_coffee/features/cart/cart_screen.dart';
+import 'package:copei_coffee/l10n/gen/app_localizations.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+const _localizedApp = MaterialApp(
+  localizationsDelegates: [
+    AppLocalizations.delegate,
+    GlobalMaterialLocalizations.delegate,
+    GlobalWidgetsLocalizations.delegate,
+    GlobalCupertinoLocalizations.delegate,
+  ],
+  supportedLocales: AppLocalizations.supportedLocales,
+  home: CartScreen(),
+);
+
 void main() {
   testWidgets('shows an empty-cart message when there are no lines', (tester) async {
-    await tester.pumpWidget(
-      const ProviderScope(child: MaterialApp(home: CartScreen())),
-    );
+    await tester.pumpWidget(const ProviderScope(child: _localizedApp));
     expect(find.text('Your cart is empty.'), findsOneWidget);
     expect(find.text('Checkout'), findsNothing);
   });
@@ -32,14 +43,11 @@ void main() {
         );
 
     await tester.pumpWidget(
-      UncontrolledProviderScope(
-        container: container,
-        child: const MaterialApp(home: CartScreen()),
-      ),
+      UncontrolledProviderScope(container: container, child: _localizedApp),
     );
 
     expect(find.text('Iced Latte (iced)'), findsOneWidget);
-    expect(find.textContaining('RM19.80'), findsWidgets);
+    expect(find.textContaining('19.80'), findsWidgets);
     expect(find.text('Checkout'), findsOneWidget);
   });
 
@@ -59,10 +67,7 @@ void main() {
         );
 
     await tester.pumpWidget(
-      UncontrolledProviderScope(
-        container: container,
-        child: const MaterialApp(home: CartScreen()),
-      ),
+      UncontrolledProviderScope(container: container, child: _localizedApp),
     );
 
     await tester.tap(find.byIcon(Icons.add_circle_outline));

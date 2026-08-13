@@ -2,8 +2,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../core/currency.dart';
+import '../../core/order_status_labels.dart';
 import '../../core/widgets/empty_state.dart';
 import '../../core/widgets/status_pill.dart';
+import '../../l10n/gen/app_localizations.dart';
 import '../../theme/app_colors.dart';
 import '../cart/cart_models.dart';
 import '../cart/cart_providers.dart';
@@ -19,18 +22,19 @@ class OrderHistoryScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final ordersAsync = ref.watch(memberOrdersProvider);
+    final l10n = AppLocalizations.of(context)!;
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Order History')),
+      appBar: AppBar(title: Text(l10n.orderHistoryTitle)),
       body: ordersAsync.when(
         loading: () => const Center(child: CircularProgressIndicator()),
-        error: (error, _) => Center(child: Text('Could not load orders: $error')),
+        error: (error, _) => Center(child: Text(l10n.orderHistoryLoadError(error.toString()))),
         data: (orders) {
           if (orders.isEmpty) {
-            return const EmptyState(
+            return EmptyState(
               icon: Icons.receipt_long,
-              title: "You haven't placed any orders yet.",
-              subtitle: 'Your past orders will show up here for easy reordering.',
+              title: l10n.orderHistoryEmptyTitle,
+              subtitle: l10n.orderHistoryEmptySubtitle,
             );
           }
           return ListView(
@@ -71,23 +75,9 @@ class _OrderTile extends StatelessWidget {
   final OrderSummary order;
   final VoidCallback onReorder;
 
-  String get _statusLabel {
-    switch (order.status) {
-      case OrderStatus.received:
-        return 'Received';
-      case OrderStatus.preparing:
-        return 'Preparing';
-      case OrderStatus.ready:
-        return 'Ready';
-      case OrderStatus.completed:
-        return 'Completed';
-      case OrderStatus.unknown:
-        return 'Unknown';
-    }
-  }
-
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
     return Container(
       margin: const EdgeInsets.only(bottom: 12),
       decoration: BoxDecoration(
@@ -112,13 +102,16 @@ class _OrderTile extends StatelessWidget {
                       Text(order.orderId, style: Theme.of(context).textTheme.titleMedium),
                       const SizedBox(height: 4),
                       Text(
-                        '${order.items.length} item(s) — RM${order.total.toStringAsFixed(2)}',
+                        l10n.orderHistoryItemsCount(order.items.length, formatMyr(order.total)),
                         style: Theme.of(
                           context,
                         ).textTheme.bodySmall?.copyWith(color: AppColors.inkSoft),
                       ),
                       const SizedBox(height: 8),
-                      StatusPill.forStatus(_statusLabel),
+                      StatusPill.forStatus(
+                        orderStatusCanonical(order.status),
+                        label: orderStatusLabel(l10n, order.status),
+                      ),
                     ],
                   ),
                 ),
@@ -128,11 +121,11 @@ class _OrderTile extends StatelessWidget {
                     IconButton(
                       onPressed: onReorder,
                       icon: const Icon(Icons.replay, color: AppColors.roast),
-                      tooltip: 'Reorder',
+                      tooltip: l10n.orderHistoryReorder,
                     ),
-                    const Text(
-                      'Reorder',
-                      style: TextStyle(fontSize: 10, color: AppColors.inkSoft),
+                    Text(
+                      l10n.orderHistoryReorder,
+                      style: const TextStyle(fontSize: 10, color: AppColors.inkSoft),
                     ),
                   ],
                 ),

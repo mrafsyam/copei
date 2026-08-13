@@ -501,16 +501,76 @@ other Firebase/HitPay-dependent feature in this app.
 Goal: the app meets baseline quality, localization, and safety bars before
 launch.
 
-- [ ] Add English and Bahasa Malaysia localization (all customer-facing
-      strings, MYR currency formatting).
-- [ ] Add offline/caching support for menu browsing under flaky
-      connectivity.
-- [ ] Add rate-limiting on OTP requests.
-- [ ] Accessibility pass: font sizes/contrast, screen-reader labels on
-      menu, cart, and checkout flows.
-- [ ] Security review: confirm no plaintext payment data is stored, HTTPS
+- [x] Add English and Bahasa Malaysia localization (all customer-facing
+      strings, MYR currency formatting). **Done** — ARB-based codegen
+      (`app/l10n.yaml`, `app/lib/l10n/app_{en,ms}.arb`,
+      `flutter_localizations`), wired into `MaterialApp.router` in
+      `main.dart`. Every customer-facing screen (menu, item detail, cart,
+      checkout, order status/history, auth, loyalty, notifications, visit
+      us) uses `AppLocalizations` instead of literal strings; a manual
+      EN/BM toggle lives on the profile screen (`localeProvider`,
+      persisted). Admin panel stays English-only by design (staff tool,
+      not customer-facing). Currency now goes through `formatMyr()`
+      (`lib/core/currency.dart`, `NumberFormat.currency`) instead of
+      hand-rolled `'RM${x.toStringAsFixed(2)}'` interpolation, which had
+      no thousands-grouping.
+- [x] Add offline/caching support for menu browsing under flaky
+      connectivity. **Done** — `MenuCache` (`lib/features/menu/menu_cache.dart`)
+      persists the last successfully fetched menu; on a failed fetch
+      `menuProvider` falls back to it and the menu screen shows a
+      "showing a saved copy" banner instead of just an error. Found and
+      fixed a real layout bug along the way: the promo menu-board image
+      had no height constraint inside its `ListView`, so its rendered
+      height depended on async image-decode timing — now a fixed strip
+      height (`_PromoMenuBanner`), which also happened to be the root
+      cause of a flaky new test.
+- [x] Add rate-limiting on OTP requests. **Done** — `OtpRateLimiter`
+      (`lib/features/auth/otp_rate_limiter.dart`): a 60s cooldown plus a
+      5-attempts/15-minute rolling cap per phone number, persisted via
+      `SharedPreferences`. Client-side only (Firebase Auth's own
+      server-side quota is the real backstop) — this stops accidental
+      double-taps/casual abuse from the app's own "Send code" button,
+      which previously had no cooldown at all.
+- [x] Accessibility pass: font sizes/contrast, screen-reader labels on
+      menu, cart, and checkout flows. **Done** — added tooltips to
+      previously-unlabeled icon-only buttons (cart/item-detail quantity
+      steppers, item-detail back button), `Semantics` on the add-on
+      toggle rows and membership QR code, and a computed WCAG-contrast
+      audit of the color palette. Found and fixed three real AA
+      failures: `warning`/`warningBg` and `success`/`successBg` (status
+      pill text) and white-on-`red` (badge ribbon, cart-count badge) all
+      cleared only the "large text" 3:1 bar, not the 4.5:1 bar their
+      actual small/bold text needs — darkened `warning`/`success` and
+      switched the ribbon/badge to `redDark`.
+- [x] Security review: confirm no plaintext payment data is stored, HTTPS
       enforced everywhere, Apps Script endpoints are properly
-      authenticated.
+      authenticated. **Done, one real gap found and fixed.** No plaintext
+      payment data: confirmed — HitPay's hosted checkout handles
+      card/FPX/e-wallet directly, the backend only ever stores
+      `paymentUrl`/`hitpayPaymentId`/`paymentStatus`. HTTPS: Apps Script
+      Web Apps are always served over TLS by Google, structurally — no
+      client-side bypass is possible. Authentication: found that the
+      `memberId`-scoped GET reads (`member`, `memberOrders`,
+      `memberVouchers`, `stampHistory`, `notifications`) checked
+      **nothing at all**, not even the shared `apiKey` — `member` alone
+      returns email/phone/dob, so anyone who obtained a `memberId` (e.g.
+      photographing the membership QR code shown at checkout) could pull
+      that member's full profile, order history, vouchers, and stamp
+      history with a bare URL. Fixed in `Code.gs`'s `doGet` (and the
+      byte-identical copy embedded in
+      `setup-instructions/04-apps-script-deployment-setup.md`) via
+      `requireApiKeyFromParams_`. Fixing this also surfaced a *second*,
+      independent pre-existing bug it would otherwise have collided
+      with: the Flutter client's GET requests never sent `apiKey` at all
+      (only POST did), which meant `staffLookup` and every admin GET
+      screen (order queue, menu management, reports, loyalty config,
+      rewards) would already have failed `requireStaff_`'s `apiKey`
+      check against a real deployment — fixed in `ApiClient._getRaw`.
+      `orderStatus`/`menu`/`rewards` stay intentionally open (guest
+      tracking link, public catalog data). See
+      `backend/apps_script/README.md`'s "No per-user authentication" for
+      the full writeup — the "shared secret, not per-user tokens" model
+      itself is unchanged and still an accepted MVP-scale tradeoff.
 
 ## Phase 9 — Testing & Launch
 Goal: confidence the full system works end-to-end before release.

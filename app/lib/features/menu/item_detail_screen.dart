@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../core/currency.dart';
+import '../../l10n/gen/app_localizations.dart';
 import '../../theme/app_colors.dart';
 import '../../theme/copei_icons.dart';
 import '../cart/cart_models.dart';
@@ -41,6 +43,7 @@ class _ItemDetailScreenState extends ConsumerState<ItemDetailScreen> {
   Widget build(BuildContext context) {
     final item = widget.item;
     final hasBothVariants = item.priceIced != null && item.priceHot != null;
+    final l10n = AppLocalizations.of(context)!;
 
     return Scaffold(
       body: Column(
@@ -60,19 +63,19 @@ class _ItemDetailScreenState extends ConsumerState<ItemDetailScreen> {
                   const SizedBox(height: 20),
                 ],
                 if (hasBothVariants) ...[
-                  Text('Temperature', style: Theme.of(context).textTheme.titleMedium),
+                  Text(l10n.itemTemperature, style: Theme.of(context).textTheme.titleMedium),
                   const SizedBox(height: 10),
                   SegmentedButton<String>(
                     segments: [
                       ButtonSegment(
                         value: 'iced',
                         icon: const Icon(Icons.ac_unit, size: 16),
-                        label: Text('Iced · RM${item.priceIced!.toStringAsFixed(2)}'),
+                        label: Text(l10n.itemVariantIced(formatMyr(item.priceIced!))),
                       ),
                       ButtonSegment(
                         value: 'hot',
                         icon: const Icon(Icons.local_fire_department, size: 16),
-                        label: Text('Hot · RM${item.priceHot!.toStringAsFixed(2)}'),
+                        label: Text(l10n.itemVariantHot(formatMyr(item.priceHot!))),
                       ),
                     ],
                     selected: {_variant},
@@ -81,7 +84,7 @@ class _ItemDetailScreenState extends ConsumerState<ItemDetailScreen> {
                   ),
                   const SizedBox(height: 24),
                 ],
-                Text('Add-ons', style: Theme.of(context).textTheme.titleMedium),
+                Text(l10n.itemAddOns, style: Theme.of(context).textTheme.titleMedium),
                 const SizedBox(height: 10),
                 for (final addOn in addOnCatalog) _AddOnTile(
                   addOn: addOn,
@@ -97,7 +100,7 @@ class _ItemDetailScreenState extends ConsumerState<ItemDetailScreen> {
                 const SizedBox(height: 24),
                 Row(
                   children: [
-                    Text('Quantity', style: Theme.of(context).textTheme.titleMedium),
+                    Text(l10n.itemQuantity, style: Theme.of(context).textTheme.titleMedium),
                     const Spacer(),
                     _QuantityStepper(
                       quantity: _quantity,
@@ -117,7 +120,7 @@ class _ItemDetailScreenState extends ConsumerState<ItemDetailScreen> {
                 style: FilledButton.styleFrom(
                   minimumSize: const Size.fromHeight(54),
                 ),
-                child: Text('Add to cart — RM${_totalPrice.toStringAsFixed(2)}'),
+                child: Text(l10n.itemAddToCart(formatMyr(_totalPrice))),
               ),
             ),
           ),
@@ -140,7 +143,9 @@ class _ItemDetailScreenState extends ConsumerState<ItemDetailScreen> {
     );
     Navigator.of(context).pop();
     ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text('Added ${widget.item.name} to cart')),
+      SnackBar(
+        content: Text(AppLocalizations.of(context)!.itemAddedSnackbar(widget.item.name)),
+      ),
     );
   }
 }
@@ -179,6 +184,7 @@ class _ItemHero extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
     return Container(
       height: 200,
       width: double.infinity,
@@ -210,6 +216,7 @@ class _ItemHero extends StatelessWidget {
                   radius: 18,
                   child: Icon(Icons.arrow_back, color: AppColors.ink, size: 20),
                 ),
+                tooltip: l10n.a11yBack,
                 onPressed: () => Navigator.of(context).pop(),
               ),
             ),
@@ -249,33 +256,39 @@ class _AddOnTile extends StatelessWidget {
   Widget build(BuildContext context) {
     return Padding(
       padding: const EdgeInsets.only(bottom: 8),
-      child: Material(
-        color: selected ? AppColors.amberPale : Colors.white,
-        borderRadius: BorderRadius.circular(14),
-        child: InkWell(
+      child: Semantics(
+        button: true,
+        toggled: selected,
+        excludeSemantics: true,
+        label: '${addOn.name}, +${formatMyr(addOn.price)}',
+        child: Material(
+          color: selected ? AppColors.amberPale : Colors.white,
           borderRadius: BorderRadius.circular(14),
-          onTap: () => onChanged(!selected),
-          child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(14),
-              border: Border.all(
-                color: selected ? AppColors.amberDark : AppColors.outline,
+          child: InkWell(
+            borderRadius: BorderRadius.circular(14),
+            onTap: () => onChanged(!selected),
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(
+                  color: selected ? AppColors.amberDark : AppColors.outline,
+                ),
               ),
-            ),
-            child: Row(
-              children: [
-                Icon(
-                  selected ? Icons.check_circle : Icons.add_circle_outline,
-                  color: selected ? AppColors.amberDark : AppColors.inkSoft,
-                ),
-                const SizedBox(width: 12),
-                Expanded(child: Text(addOn.name)),
-                Text(
-                  '+RM${addOn.price.toStringAsFixed(2)}',
-                  style: const TextStyle(fontWeight: FontWeight.w700),
-                ),
-              ],
+              child: Row(
+                children: [
+                  Icon(
+                    selected ? Icons.check_circle : Icons.add_circle_outline,
+                    color: selected ? AppColors.amberDark : AppColors.inkSoft,
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(child: Text(addOn.name)),
+                  Text(
+                    '+${formatMyr(addOn.price)}',
+                    style: const TextStyle(fontWeight: FontWeight.w700),
+                  ),
+                ],
+              ),
             ),
           ),
         ),
@@ -297,6 +310,7 @@ class _QuantityStepper extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
     return Container(
       decoration: BoxDecoration(
         color: AppColors.amberPale,
@@ -310,6 +324,7 @@ class _QuantityStepper extends StatelessWidget {
             onPressed: onDecrement,
             icon: const Icon(Icons.remove_circle),
             color: AppColors.roast,
+            tooltip: l10n.a11yDecreaseQuantity,
           ),
           SizedBox(
             width: 24,
@@ -323,6 +338,7 @@ class _QuantityStepper extends StatelessWidget {
             onPressed: onIncrement,
             icon: const Icon(Icons.add_circle),
             color: AppColors.roast,
+            tooltip: l10n.a11yIncreaseQuantity,
           ),
         ],
       ),

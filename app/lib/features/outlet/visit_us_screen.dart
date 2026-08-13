@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../core/outlet_info.dart';
+import '../../l10n/gen/app_localizations.dart';
 import '../../theme/app_colors.dart';
 import '../../theme/illustrations.dart';
 
@@ -10,7 +11,7 @@ class VisitUsScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Visit Us')),
+      appBar: AppBar(title: Text(AppLocalizations.of(context)!.visitUsTitle)),
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [

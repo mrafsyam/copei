@@ -3,8 +3,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../core/api_client.dart';
+import '../../core/currency.dart';
+import '../../core/order_status_labels.dart';
 import '../../core/widgets/button_spinner.dart';
 import '../../core/widgets/status_pill.dart';
+import '../../l10n/gen/app_localizations.dart';
 import '../../theme/app_colors.dart';
 import '../auth/auth_providers.dart';
 import 'order_models.dart';
@@ -38,15 +41,16 @@ class OrderStatusScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final orderAsync = ref.watch(orderStatusProvider(orderId));
+    final l10n = AppLocalizations.of(context)!;
 
     return Scaffold(
-      appBar: AppBar(title: Text('Order $orderId')),
+      appBar: AppBar(title: Text(l10n.orderStatusTitle(orderId))),
       body: orderAsync.when(
         loading: () => const Center(child: CircularProgressIndicator()),
         error: (error, _) => Center(
           child: Padding(
             padding: const EdgeInsets.all(24),
-            child: Text('Could not load this order: $error', textAlign: TextAlign.center),
+            child: Text(l10n.orderLoadError(error.toString()), textAlign: TextAlign.center),
           ),
         ),
         data: (order) => _OrderStatusBody(order: order),
@@ -62,6 +66,7 @@ class _OrderStatusBody extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
     final stepIndex = OrderStatusScreen._steps.indexOf(order.status);
     return ListView(
       padding: const EdgeInsets.all(16),
@@ -78,10 +83,10 @@ class _OrderStatusBody extends StatelessWidget {
               children: [
                 const Icon(Icons.hourglass_top, color: AppColors.warning),
                 const SizedBox(width: 10),
-                const Expanded(
+                Expanded(
                   child: Text(
-                    'Payment pending — this order is not confirmed yet.',
-                    style: TextStyle(fontWeight: FontWeight.w600, color: AppColors.inkSoft),
+                    l10n.orderPaymentPending,
+                    style: const TextStyle(fontWeight: FontWeight.w600, color: AppColors.inkSoft),
                   ),
                 ),
                 const SizedBox(width: 8),
@@ -102,7 +107,7 @@ class _OrderStatusBody extends StatelessWidget {
               for (var i = 0; i < OrderStatusScreen._steps.length; i++)
                 _StatusStepNode(
                   icon: OrderStatusScreen._stepIcons[i],
-                  label: _labelFor(OrderStatusScreen._steps[i]),
+                  label: orderStatusLabel(l10n, OrderStatusScreen._steps[i]),
                   reached: stepIndex >= 0 && i <= stepIndex,
                   current: i == stepIndex,
                   isLast: i == OrderStatusScreen._steps.length - 1,
@@ -125,9 +130,12 @@ class _OrderStatusBody extends StatelessWidget {
                 children: [
                   const Icon(Icons.schedule, size: 18, color: AppColors.roast),
                   const SizedBox(width: 8),
-                  Text('Pickup', style: Theme.of(context).textTheme.titleMedium),
+                  Text(l10n.orderPickup, style: Theme.of(context).textTheme.titleMedium),
                   const Spacer(),
-                  Text(order.pickupTime, style: const TextStyle(fontWeight: FontWeight.w700)),
+                  Text(
+                    order.pickupTime == 'ASAP' ? l10n.checkoutAsap : order.pickupTime,
+                    style: const TextStyle(fontWeight: FontWeight.w700),
+                  ),
                 ],
               ),
               const Divider(height: 24),
@@ -135,7 +143,7 @@ class _OrderStatusBody extends StatelessWidget {
                 children: [
                   const Icon(Icons.receipt_long, size: 18, color: AppColors.roast),
                   const SizedBox(width: 8),
-                  Text('Items', style: Theme.of(context).textTheme.titleMedium),
+                  Text(l10n.orderItems, style: Theme.of(context).textTheme.titleMedium),
                 ],
               ),
               const SizedBox(height: 8),
@@ -144,18 +152,20 @@ class _OrderStatusBody extends StatelessWidget {
                   padding: const EdgeInsets.symmetric(vertical: 4),
                   child: Row(
                     children: [
-                      Expanded(child: Text('${line.quantity}× ${line.name} (${line.variant})')),
-                      Text('RM${line.lineTotal.toStringAsFixed(2)}'),
+                      Expanded(
+                        child: Text(l10n.checkoutLineItem(line.quantity, line.name, line.variant)),
+                      ),
+                      Text(formatMyr(line.lineTotal)),
                     ],
                   ),
                 ),
               const Divider(height: 24),
               Row(
                 children: [
-                  Text('Total', style: Theme.of(context).textTheme.titleMedium),
+                  Text(l10n.commonTotal, style: Theme.of(context).textTheme.titleMedium),
                   const Spacer(),
                   Text(
-                    'RM${order.total.toStringAsFixed(2)}',
+                    formatMyr(order.total),
                     style: Theme.of(context).textTheme.headlineMedium?.copyWith(fontSize: 20),
                   ),
                 ],
@@ -163,8 +173,11 @@ class _OrderStatusBody extends StatelessWidget {
               const SizedBox(height: 12),
               Row(
                 children: [
-                  const Text('Payment: '),
-                  StatusPill.forStatus(order.paymentStatus),
+                  Text(l10n.orderPaymentLabel),
+                  StatusPill.forStatus(
+                    order.paymentStatus,
+                    label: paymentStatusLabel(l10n, order.paymentStatus),
+                  ),
                 ],
               ),
             ],
@@ -172,21 +185,6 @@ class _OrderStatusBody extends StatelessWidget {
         ),
       ],
     );
-  }
-
-  String _labelFor(OrderStatus status) {
-    switch (status) {
-      case OrderStatus.received:
-        return 'Received';
-      case OrderStatus.preparing:
-        return 'Preparing';
-      case OrderStatus.ready:
-        return 'Ready';
-      case OrderStatus.completed:
-        return 'Completed';
-      case OrderStatus.unknown:
-        return 'Unknown';
-    }
   }
 }
 
@@ -212,7 +210,7 @@ class _PayNowButtonState extends ConsumerState<_PayNowButton> {
   Widget build(BuildContext context) {
     return FilledButton(
       onPressed: _isLoading ? null : _pay,
-      child: _isLoading ? const ButtonSpinner() : const Text('Pay now'),
+      child: _isLoading ? const ButtonSpinner() : Text(AppLocalizations.of(context)!.orderPayNow),
     );
   }
 

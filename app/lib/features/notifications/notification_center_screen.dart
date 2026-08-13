@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
 import '../../core/widgets/empty_state.dart';
+import '../../l10n/gen/app_localizations.dart';
 import '../../theme/app_colors.dart';
 import 'dummy_notifications.dart';
 import 'notification_models.dart';
@@ -46,9 +47,10 @@ class _NotificationCenterScreenState extends ConsumerState<NotificationCenterScr
   @override
   Widget build(BuildContext context) {
     final notifications = ref.watch(notificationsProvider);
+    final l10n = AppLocalizations.of(context)!;
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Notifications')),
+      appBar: AppBar(title: Text(l10n.notificationsTitle)),
       body: notifications.when(
         loading: () => const Center(child: CircularProgressIndicator()),
         error: (error, _) => _buildBody(
@@ -73,6 +75,7 @@ class _NotificationCenterScreenState extends ConsumerState<NotificationCenterScr
     required List<NotificationItem> realList,
     required String? loadError,
   }) {
+    final l10n = AppLocalizations.of(context)!;
     // Default to demo data when there's nothing real to show yet, but let
     // the visitor flip back and forth freely.
     final showDemo = _showDemoOverride ?? (!signedIn || realList.isEmpty);
@@ -91,9 +94,7 @@ class _NotificationCenterScreenState extends ConsumerState<NotificationCenterScr
               ],
               Expanded(
                 child: Text(
-                  showDemo
-                      ? 'Showing sample notifications (demo data)'
-                      : 'Your notifications',
+                  showDemo ? l10n.showingSampleNotifications : l10n.yourNotifications,
                   style: Theme.of(context).textTheme.labelLarge?.copyWith(
                     color: showDemo ? AppColors.roast : AppColors.ink,
                   ),
@@ -102,26 +103,25 @@ class _NotificationCenterScreenState extends ConsumerState<NotificationCenterScr
               if (signedIn)
                 TextButton(
                   onPressed: () => setState(() => _showDemoOverride = !showDemo),
-                  child: Text(showDemo ? 'Show mine' : 'Show sample'),
+                  child: Text(showDemo ? l10n.showMine : l10n.showSample),
                 ),
             ],
           ),
         ),
         if (!signedIn)
-          const Padding(
-            padding: EdgeInsets.fromLTRB(16, 12, 16, 0),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
             child: Text(
-              'Sign in to see your real notifications. This is sample data '
-              'so you can see what the notification center looks like.',
+              l10n.signInForRealNotifications,
               textAlign: TextAlign.center,
-              style: TextStyle(color: AppColors.inkSoft),
+              style: const TextStyle(color: AppColors.inkSoft),
             ),
           ),
         if (loadError != null)
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 16),
             child: Text(
-              'Could not load your notifications: $loadError',
+              l10n.notificationsLoadError(loadError),
               style: TextStyle(color: Theme.of(context).colorScheme.error),
               textAlign: TextAlign.center,
             ),
@@ -129,9 +129,9 @@ class _NotificationCenterScreenState extends ConsumerState<NotificationCenterScr
         const SizedBox(height: 4),
         Expanded(
           child: list.isEmpty
-              ? const EmptyState(
+              ? EmptyState(
                   icon: Icons.notifications_none,
-                  title: 'No notifications yet.',
+                  title: l10n.noNotificationsYet,
                 )
               : ListView.separated(
                   padding: const EdgeInsets.symmetric(vertical: 4),

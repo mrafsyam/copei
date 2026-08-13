@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/api_client.dart';
 import '../../core/widgets/empty_state.dart';
+import '../../l10n/gen/app_localizations.dart';
 import '../../theme/app_colors.dart';
 import '../auth/auth_providers.dart';
 import 'loyalty_models.dart';
@@ -15,19 +16,20 @@ class RewardsCatalogScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final rewardsAsync = ref.watch(rewardsProvider);
     final profileAsync = ref.watch(memberProfileProvider);
+    final l10n = AppLocalizations.of(context)!;
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Redeem Rewards')),
+      appBar: AppBar(title: Text(l10n.rewardsTitle)),
       body: rewardsAsync.when(
         loading: () => const Center(child: CircularProgressIndicator()),
         error: (error, _) =>
-            Center(child: Text('Could not load rewards: $error')),
+            Center(child: Text(l10n.rewardsLoadError(error.toString()))),
         data: (rewards) {
           if (rewards.isEmpty) {
-            return const EmptyState(
+            return EmptyState(
               icon: Icons.card_giftcard,
-              title: 'No rewards available right now.',
-              subtitle: 'Keep collecting stamps — new treats are on the way.',
+              title: l10n.rewardsEmptyTitle,
+              subtitle: l10n.rewardsEmptySubtitle,
             );
           }
           final balance = profileAsync.value?.stampBalance ?? 0;
@@ -60,6 +62,7 @@ class _RewardTileState extends ConsumerState<_RewardTile> {
   @override
   Widget build(BuildContext context) {
     final canAfford = widget.stampBalance >= widget.reward.stampCost;
+    final l10n = AppLocalizations.of(context)!;
     return Container(
       margin: const EdgeInsets.only(bottom: 12),
       padding: const EdgeInsets.all(14),
@@ -94,7 +97,7 @@ class _RewardTileState extends ConsumerState<_RewardTile> {
                     const Icon(Icons.local_cafe, size: 14, color: AppColors.roast),
                     const SizedBox(width: 4),
                     Text(
-                      '${widget.reward.stampCost} stamps',
+                      l10n.stampsCount(widget.reward.stampCost),
                       style: const TextStyle(
                         color: AppColors.roast,
                         fontWeight: FontWeight.w700,
@@ -115,7 +118,7 @@ class _RewardTileState extends ConsumerState<_RewardTile> {
                     width: 16,
                     child: CircularProgressIndicator(strokeWidth: 2),
                   )
-                : const Text('Redeem'),
+                : Text(l10n.redeem),
           ),
         ],
       ),
@@ -133,18 +136,16 @@ class _RewardTileState extends ConsumerState<_RewardTile> {
       ref.invalidate(memberProfileProvider);
       ref.invalidate(memberVouchersProvider);
       if (!mounted) return;
+      final l10n = AppLocalizations.of(context)!;
       showDialog<void>(
         context: context,
         builder: (context) => AlertDialog(
-          title: const Text('Reward redeemed!'),
-          content: Text(
-            'Voucher code: ${result['code']}\n'
-            "It's ready to apply at checkout.",
-          ),
+          title: Text(l10n.rewardRedeemedTitle),
+          content: Text(l10n.rewardRedeemedBody('${result['code']}')),
           actions: [
             TextButton(
               onPressed: () => Navigator.of(context).pop(),
-              child: const Text('Nice!'),
+              child: Text(l10n.commonNice),
             ),
           ],
         ),

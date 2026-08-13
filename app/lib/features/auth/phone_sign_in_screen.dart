@@ -3,9 +3,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
 import '../../core/widgets/button_spinner.dart';
+import '../../l10n/gen/app_localizations.dart';
 import '../../theme/app_colors.dart';
 import 'auth_providers.dart';
 import 'models.dart';
+import 'otp_rate_limiter.dart';
 
 class PhoneSignInScreen extends ConsumerStatefulWidget {
   const PhoneSignInScreen({super.key});
@@ -28,6 +30,7 @@ class _PhoneSignInScreenState extends ConsumerState<PhoneSignInScreen> {
   @override
   Widget build(BuildContext context) {
     final state = ref.watch(phoneAuthControllerProvider);
+    final l10n = AppLocalizations.of(context)!;
 
     ref.listen<PhoneAuthState>(phoneAuthControllerProvider, (
       previous,
@@ -44,7 +47,7 @@ class _PhoneSignInScreenState extends ConsumerState<PhoneSignInScreen> {
     final codeStage = state is PhoneAuthCodeSent;
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Sign in with phone')),
+      appBar: AppBar(title: Text(l10n.phoneSignInTitle)),
       body: Padding(
         padding: const EdgeInsets.all(16),
         child: Column(
@@ -54,9 +57,9 @@ class _PhoneSignInScreenState extends ConsumerState<PhoneSignInScreen> {
               TextField(
                 controller: _phoneController,
                 keyboardType: TextInputType.phone,
-                decoration: const InputDecoration(
-                  labelText: 'Phone number',
-                  hintText: '+60123456789',
+                decoration: InputDecoration(
+                  labelText: l10n.phoneNumberLabel,
+                  hintText: l10n.phoneNumberHint,
                 ),
               ),
               const SizedBox(height: 16),
@@ -68,15 +71,15 @@ class _PhoneSignInScreenState extends ConsumerState<PhoneSignInScreen> {
                           .sendOtp(_phoneController.text.trim()),
                 child: state is PhoneAuthSending
                     ? const ButtonSpinner()
-                    : const Text('Send code'),
+                    : Text(l10n.sendCode),
               ),
             ] else ...[
-              Text('Enter the code sent to ${_phoneController.text}'),
+              Text(l10n.enterCodeSentTo(_phoneController.text)),
               const SizedBox(height: 8),
               TextField(
                 controller: _codeController,
                 keyboardType: TextInputType.number,
-                decoration: const InputDecoration(labelText: '6-digit code'),
+                decoration: InputDecoration(labelText: l10n.codeLabel),
               ),
               const SizedBox(height: 16),
               FilledButton(
@@ -87,18 +90,25 @@ class _PhoneSignInScreenState extends ConsumerState<PhoneSignInScreen> {
                           .confirmOtp(_codeController.text.trim()),
                 child: state is PhoneAuthVerifying
                     ? const ButtonSpinner()
-                    : const Text('Verify'),
+                    : Text(l10n.verify),
               ),
               TextButton(
                 onPressed: () =>
                     ref.read(phoneAuthControllerProvider.notifier).reset(),
-                child: const Text('Use a different number'),
+                child: Text(l10n.useDifferentNumber),
               ),
             ],
             if (state is PhoneAuthError) ...[
               const SizedBox(height: 12),
               Text(
                 state.message,
+                style: TextStyle(color: Theme.of(context).colorScheme.error),
+              ),
+            ],
+            if (state is PhoneAuthCooldown) ...[
+              const SizedBox(height: 12),
+              Text(
+                l10n.otpWaitError(formatWait(state.wait)),
                 style: TextStyle(color: Theme.of(context).colorScheme.error),
               ),
             ],
@@ -109,6 +119,7 @@ class _PhoneSignInScreenState extends ConsumerState<PhoneSignInScreen> {
   }
 
   void _showWelcomeVoucherDialog(BuildContext context, WelcomeVoucher v) {
+    final l10n = AppLocalizations.of(context)!;
     final validUntil = DateFormat('d MMM yyyy').format(v.validUntil.toLocal());
     showDialog<void>(
       context: context,
@@ -125,14 +136,14 @@ class _PhoneSignInScreenState extends ConsumerState<PhoneSignInScreen> {
               child: const Icon(Icons.celebration, color: AppColors.ink, size: 32),
             ),
             const SizedBox(height: 12),
-            const Text('Welcome to Copei Coffee Club!', textAlign: TextAlign.center),
+            Text(l10n.welcomeVoucherTitle, textAlign: TextAlign.center),
           ],
         ),
         content: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
             Text(
-              "You've received a Buy 1 Free 1 voucher, valid until $validUntil.",
+              l10n.welcomeVoucherBody(validUntil),
               textAlign: TextAlign.center,
             ),
             const SizedBox(height: 12),
@@ -159,7 +170,7 @@ class _PhoneSignInScreenState extends ConsumerState<PhoneSignInScreen> {
           FilledButton(
             onPressed: () => Navigator.of(context).pop(),
             style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(44)),
-            child: const Text('Nice!'),
+            child: Text(l10n.commonNice),
           ),
         ],
       ),

@@ -5,6 +5,7 @@ import '../../core/api_client.dart';
 import 'auth_repository.dart';
 import 'member_registration_service.dart';
 import 'models.dart';
+import 'otp_rate_limiter.dart';
 
 final firebaseAuthProvider = Provider<FirebaseAuth>(
   (ref) => FirebaseAuth.instance,
@@ -19,6 +20,8 @@ final apiClientProvider = Provider<ApiClient>((ref) => ApiClient());
 final memberRegistrationServiceProvider = Provider<MemberRegistrationService>(
   (ref) => MemberRegistrationService(ref.watch(apiClientProvider)),
 );
+
+final otpRateLimiterProvider = Provider<OtpRateLimiter>((ref) => OtpRateLimiter());
 
 final authStateChangesProvider = StreamProvider<User?>(
   (ref) => ref.watch(authRepositoryProvider).authStateChanges(),
@@ -122,13 +125,30 @@ class PhoneAuthError extends PhoneAuthState {
   final String message;
 }
 
+/// Blocked by [OtpRateLimiter] — kept distinct from [PhoneAuthError] so the
+/// UI can render a localized message from [wait] instead of baking English
+/// text into a Riverpod controller, which has no BuildContext to localize
+/// with.
+class PhoneAuthCooldown extends PhoneAuthState {
+  const PhoneAuthCooldown(this.wait);
+  final Duration wait;
+}
+
 class PhoneAuthController extends Notifier<PhoneAuthState> {
   @override
   PhoneAuthState build() => const PhoneAuthIdle();
 
   Future<void> sendOtp(String phoneNumber) async {
+    final limiter = ref.read(otpRateLimiterProvider);
+    final wait = await limiter.checkCooldown(phoneNumber);
+    if (wait != null) {
+      state = PhoneAuthCooldown(wait);
+      return;
+    }
+
     state = const PhoneAuthSending();
     try {
+      await limiter.recordAttempt(phoneNumber);
       await ref
           .read(authRepositoryProvider)
           .sendPhoneOtp(

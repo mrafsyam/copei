@@ -1,7 +1,9 @@
 import 'package:copei_coffee/features/auth/auth_providers.dart';
 import 'package:copei_coffee/features/notifications/dummy_notifications.dart';
 import 'package:copei_coffee/features/notifications/notification_center_screen.dart';
+import 'package:copei_coffee/l10n/gen/app_localizations.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -16,7 +18,16 @@ void main() {
           // directly rather than going through FirebaseAuth.
           authStateChangesProvider.overrideWith((ref) => Stream.value(null)),
         ],
-        child: const MaterialApp(home: NotificationCenterScreen()),
+        child: const MaterialApp(
+          localizationsDelegates: [
+            AppLocalizations.delegate,
+            GlobalMaterialLocalizations.delegate,
+            GlobalWidgetsLocalizations.delegate,
+            GlobalCupertinoLocalizations.delegate,
+          ],
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: NotificationCenterScreen(),
+        ),
       ),
     );
     await tester.pumpAndSettle();

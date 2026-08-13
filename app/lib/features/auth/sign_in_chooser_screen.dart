@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../l10n/gen/app_localizations.dart';
 import '../../theme/app_colors.dart';
 import '../../theme/illustrations.dart';
 import 'email_sign_in_screen.dart';
@@ -10,8 +11,9 @@ class SignInChooserScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
     return Scaffold(
-      appBar: AppBar(title: const Text('Sign in')),
+      appBar: AppBar(title: Text(l10n.signInTitle)),
       body: Padding(
         padding: const EdgeInsets.all(24),
         child: Column(
@@ -20,14 +22,13 @@ class SignInChooserScreen extends StatelessWidget {
             const CopeiMark(size: 84, steam: true),
             const SizedBox(height: 24),
             Text(
-              'Join the Copei Coffee Club',
+              l10n.joinClubTitle,
               textAlign: TextAlign.center,
               style: Theme.of(context).textTheme.headlineMedium?.copyWith(fontSize: 24),
             ),
             const SizedBox(height: 8),
             Text(
-              'Sign in to earn Copei Stamp points on every order and unlock '
-              'a free welcome voucher.',
+              l10n.signInChooserSubtitle,
               textAlign: TextAlign.center,
               style: Theme.of(
                 context,
@@ -36,7 +37,7 @@ class SignInChooserScreen extends StatelessWidget {
             const SizedBox(height: 32),
             FilledButton.icon(
               icon: const Icon(Icons.phone),
-              label: const Text('Continue with phone'),
+              label: Text(l10n.continueWithPhone),
               style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(54)),
               onPressed: () => Navigator.of(context).push(
                 MaterialPageRoute<void>(
@@ -47,7 +48,7 @@ class SignInChooserScreen extends StatelessWidget {
             const SizedBox(height: 12),
             OutlinedButton.icon(
               icon: const Icon(Icons.email),
-              label: const Text('Continue with email'),
+              label: Text(l10n.continueWithEmail),
               style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(54)),
               onPressed: () => Navigator.of(context).push(
                 MaterialPageRoute<void>(

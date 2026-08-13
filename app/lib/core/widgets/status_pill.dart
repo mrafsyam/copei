@@ -19,62 +19,67 @@ class StatusPill extends StatelessWidget {
   final Color background;
   final IconData? icon;
 
-  /// Common presets keyed by order/payment status strings from the
-  /// backend, so call sites don't each hand-pick colors.
-  factory StatusPill.forStatus(String status) {
+  /// Common presets keyed by the order/payment status strings the backend
+  /// sends (always English — these are the canonical Sheet values, not
+  /// user-facing text). [label] is what's actually displayed — pass a
+  /// localized string via `orderStatusLabel`/`paymentStatusLabel`; when
+  /// omitted this falls back to the raw [status] so existing call sites
+  /// without a localized label still work.
+  factory StatusPill.forStatus(String status, {String? label}) {
+    final display = label ?? status;
     switch (status) {
       case 'Received':
         return StatusPill(
-          label: status,
+          label: display,
           color: AppColors.warning,
           background: AppColors.warningBg,
           icon: Icons.inbox_rounded,
         );
       case 'Preparing':
         return StatusPill(
-          label: status,
+          label: display,
           color: AppColors.amberDark,
           background: AppColors.amberPale,
           icon: Icons.local_cafe,
         );
       case 'Ready':
         return StatusPill(
-          label: status,
+          label: display,
           color: AppColors.success,
           background: AppColors.successBg,
           icon: Icons.notifications_active,
         );
       case 'Completed':
         return StatusPill(
-          label: status,
+          label: display,
           color: AppColors.inkSoft,
           background: const Color(0xFFEDEAE3),
           icon: Icons.check_circle,
         );
       case 'Paid':
         return StatusPill(
-          label: status,
+          label: display,
           color: AppColors.success,
           background: AppColors.successBg,
           icon: Icons.verified,
         );
       case 'Refunded':
         return StatusPill(
-          label: status,
+          label: display,
           color: AppColors.error,
           background: AppColors.errorBg,
           icon: Icons.undo,
         );
       case 'Pending':
         return StatusPill(
-          label: status,
+          label: display,
           color: AppColors.warning,
           background: AppColors.warningBg,
           icon: Icons.hourglass_top,
         );
       default:
         return StatusPill(
-          label: status,
+          label: display,
           color: AppColors.inkSoft,
           background: const Color(0xFFEDEAE3),
           icon: Icons.info_outline,

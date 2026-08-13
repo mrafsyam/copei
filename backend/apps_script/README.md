@@ -27,18 +27,20 @@ a single coffee shop's own Sheets-backed API, not a payment credential.
 Base URL is whatever the deployment gives you
 (`https://script.google.com/macros/s/.../exec`).
 
-**GET** (`?action=...`)
+**GET** (`?action=...`; the Flutter client sends `apiKey` on every GET,
+not just the ones marked below, but only the marked ones actually check
+it server-side)
 | action | params | purpose |
 |---|---|---|
 | `ping` (or no `action` at all) | — | health check |
 | `menu` | — | list available menu items |
-| `orderStatus` | `orderId` | look up one order's status |
-| `memberOrders` | `memberId` | list a member's past orders, newest first (order history) |
-| `member` | `memberId` | fetch a member's profile + stamp balance |
+| `orderStatus` | `orderId` | look up one order's status — deliberately open, no `apiKey`: this is the guest "shareable tracking link" (requirements.md §3.6), meant to work as a bare URL |
+| `memberOrders` † | `apiKey`, `memberId` | list a member's past orders, newest first (order history) |
+| `member` † | `apiKey`, `memberId` | fetch a member's profile (name/email/phone/dob) + stamp balance |
 | `rewards` | — | list the active redemption catalog |
-| `memberVouchers` | `memberId` | list a member's vouchers (welcome + redeemed), newest first |
-| `stampHistory` | `memberId` | list a member's stamp earn/redeem transactions, newest first |
-| `notifications` | `memberId` | a member's notification feed (broadcasts + ones targeted at them), newest first |
+| `memberVouchers` † | `apiKey`, `memberId` | list a member's vouchers (welcome + redeemed), newest first |
+| `stampHistory` † | `apiKey`, `memberId` | list a member's stamp earn/redeem transactions, newest first |
+| `notifications` † | `apiKey`, `memberId` | a member's notification feed (broadcasts + ones targeted at them), newest first |
 | `staffLookup` † | `apiKey`, `email` | bootstrapping check after a staff Firebase sign-in: is this email an active `Staff` row? |
 | `adminOrders` †† | `apiKey`, `staffEmail` | every order (guest + member), newest first, capped at 200 |
 | `adminMenu` †† | `apiKey`, `staffEmail` | every menu item including unavailable ones, full fields |
@@ -46,11 +48,16 @@ Base URL is whatever the deployment gives you
 | `adminLoyaltyConfig` †† | `apiKey`, `staffEmail` | every `LoyaltyConfig` row as-is (current key/value/description), for prefilling the admin config form |
 | `adminRewards` †† | `apiKey`, `staffEmail` | every rewards-catalog entry including inactive ones, full fields |
 
-† requires `apiKey` only (can't require staff yet — that's what it's
-checking). †† requires `apiKey` **and** a `staffEmail` that's an active
-row in `Staff` (see "Admin authorization" below) — unlike every other GET
-action here, these return data for every customer at once, not just the
-caller's own record.
+† requires `apiKey`. For `staffLookup` that's the only check possible —
+it's the bootstrapping call that determines *whether* the caller is
+staff. For the `memberId`-scoped reads, it stops a bare URL (with a
+guessed/obtained `memberId`, e.g. from the membership QR code shown at
+checkout) from pulling that member's PII with zero credentials — see
+"No per-user authentication" below for what it *doesn't* stop. ††
+requires `apiKey` **and** a `staffEmail` that's an active row in `Staff`
+(see "Admin authorization" below) — unlike the plain `memberId`-scoped
+reads, these return data for every customer at once, not just one
+member's own record, so they get the stronger check.
 
 **POST** (JSON body with an `action` field; write actions also require
 `apiKey` matching `API_KEY`; †† actions also require `staffEmail`)
@@ -142,14 +149,28 @@ the admin UI over a list) rather than a single shared code.
   needs a live HitPay account (Step 1) and a live deployment (Step 4),
   both currently deferred.
 - **No per-user authentication.** `apiKey` is a single shared secret for
-  the whole app, not per-user. A `memberId` sent in a request body is
-  trusted as-is rather than cryptographically verified against a Firebase
-  ID token. This is consistent with the "start simple on Apps Script"
-  decision in `requirements.md`, but means anyone with the API key could
-  in principle claim to be any member. Acceptable for an MVP at
-  single-outlet scale; revisit (e.g. move identity-sensitive writes to a
-  Cloud Function that verifies Firebase ID tokens properly) if that risk
-  stops being acceptable.
+  the whole app, not per-user. A `memberId` sent in a request is trusted
+  as-is rather than cryptographically verified against a Firebase ID
+  token — so anyone with the API key (baked into the app's own client
+  bundle, not truly secret to someone who has installed/loaded the app)
+  can request any member's data by `memberId`, or claim to be any member
+  on a write. This is consistent with the "start simple on Apps Script"
+  decision in `requirements.md`. Acceptable for an MVP at single-outlet
+  scale; revisit (e.g. move identity-sensitive reads/writes to a Cloud
+  Function that verifies Firebase ID tokens properly) if that risk stops
+  being acceptable.
+  **Fixed as part of a security review**: the `memberId`-scoped GET reads
+  (`member`, `memberOrders`, `memberVouchers`, `stampHistory`,
+  `notifications`) previously checked *nothing at all* — not even
+  `apiKey` — despite `member` returning email/phone/dob. They now require
+  `apiKey` via `requireApiKeyFromParams_`, matching the threat model this
+  bullet describes (bounded by the shared secret, not truly per-user)
+  instead of being wide open to anyone who obtained a `memberId`. The
+  Flutter client (`ApiClient._getRaw`) was also fixed to actually send
+  `apiKey` on every GET — it previously sent it on POST only, which meant
+  the admin panel's own GET-based screens (order queue, menu management,
+  reports, loyalty config, rewards) would have failed `requireStaff_`'s
+  `apiKey` check against a real deployment.
 - ~~Voucher/discount amounts in `createOrder` are trusted from the
   caller~~ — **fixed in Phase 4**: `createOrder` now takes a `voucherCode`
   instead of a raw `discount`, and `VoucherService_applyVoucher_`
@@ -204,10 +225,11 @@ curl -X POST "https://script.google.com/macros/s/XXXX/exec" \
   -H "Content-Type: text/plain" \
   -d '{"action":"createOrder","apiKey":"...","memberId":"abc123","voucherCode":"WELCOME-AB12CD","items":[{"itemId":"latte-01","variant":"iced","quantity":1}]}'
 
-# Rewards catalog / a member's vouchers / stamp history
+# Rewards catalog (no apiKey needed) / a member's vouchers / stamp history
+# (memberId-scoped reads need apiKey — see "No per-user authentication" above)
 curl "https://script.google.com/macros/s/XXXX/exec?action=rewards"
-curl "https://script.google.com/macros/s/XXXX/exec?action=memberVouchers&memberId=abc123"
-curl "https://script.google.com/macros/s/XXXX/exec?action=stampHistory&memberId=abc123"
+curl "https://script.google.com/macros/s/XXXX/exec?action=memberVouchers&apiKey=...&memberId=abc123"
+curl "https://script.google.com/macros/s/XXXX/exec?action=stampHistory&apiKey=...&memberId=abc123"
 
 # Create a HitPay payment request for an order (needs HITPAY_API_KEY set)
 curl -X POST "https://script.google.com/macros/s/XXXX/exec" \
@@ -239,7 +261,7 @@ curl -X POST "https://script.google.com/macros/s/XXXX/exec" \
   -d '{"action":"createNotification","apiKey":"...","staffEmail":"you@example.com","title":"New drink!","body":"Try our Hiyodori Matcha.","type":"promotion"}'
 
 # A member's notification feed
-curl "https://script.google.com/macros/s/XXXX/exec?action=notifications&memberId=abc123"
+curl "https://script.google.com/macros/s/XXXX/exec?action=notifications&apiKey=...&memberId=abc123"
 
 # Register a member's FCM device token (storage only, see "Notifications" above)
 curl -X POST "https://script.google.com/macros/s/XXXX/exec" \

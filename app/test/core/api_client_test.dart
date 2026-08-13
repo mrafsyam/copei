@@ -27,6 +27,16 @@ void main() {
       expect((menu.first as Map)['name'], 'Latte');
     });
 
+    test('sends apiKey on every GET, including memberId-scoped reads', () async {
+      final client = MockClient((request) async {
+        expect(request.url.queryParameters['apiKey'], isNotEmpty);
+        expect(request.url.queryParameters['memberId'], 'member-1');
+        return http.Response(jsonEncode({'ok': true, 'data': []}), 200);
+      });
+      final api = ApiClient(client: client);
+      await api.getMemberOrders('member-1');
+    });
+
     test('throws ApiException with the server error message on ok:false', () async {
       final client = MockClient((request) async {
         return http.Response(

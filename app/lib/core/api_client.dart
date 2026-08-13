@@ -323,9 +323,15 @@ class ApiClient {
   static const _requestTimeout = Duration(seconds: 15);
 
   Future<dynamic> _getRaw(Map<String, String> query) async {
-    final uri = Uri.parse(
-      AppConfig.backendBaseUrl,
-    ).replace(queryParameters: query);
+    // Every GET carries apiKey, mirroring `_post` — most read actions
+    // ignore it (see backend/apps_script/README.md), but the ones that
+    // return a specific member's or staff member's data
+    // (member/memberOrders/memberVouchers/stampHistory/notifications,
+    // staffLookup, adminOrders, ...) require it server-side via
+    // requireApiKeyFromParams_/requireStaffFromParams_ in Code.gs.
+    final uri = Uri.parse(AppConfig.backendBaseUrl).replace(
+      queryParameters: {'apiKey': AppConfig.backendApiKey, ...query},
+    );
     final response = await _client.get(uri).timeout(_requestTimeout);
     return _decode(response.body);
   }

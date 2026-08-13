@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../core/currency.dart';
 import '../../core/widgets/category_avatar.dart';
 import '../../core/widgets/empty_state.dart';
+import '../../l10n/gen/app_localizations.dart';
 import '../../theme/app_colors.dart';
 import '../order/checkout_screen.dart';
 import 'cart_models.dart';
@@ -15,13 +17,14 @@ class CartScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final lines = ref.watch(cartControllerProvider);
     final subtotal = ref.watch(cartSubtotalProvider);
+    final l10n = AppLocalizations.of(context)!;
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Your Cart')),
+      appBar: AppBar(title: Text(l10n.cartTitle)),
       body: lines.isEmpty
-          ? const EmptyState(
-              title: 'Your cart is empty.',
-              subtitle: 'Add something delicious from the menu to get started.',
+          ? EmptyState(
+              title: l10n.cartEmptyTitle,
+              subtitle: l10n.cartEmptySubtitle,
             )
           : ListView(
               padding: const EdgeInsets.all(16),
@@ -43,11 +46,11 @@ class CartScreen extends ConsumerWidget {
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
                         Text(
-                          'Subtotal',
+                          l10n.cartSubtotal,
                           style: Theme.of(context).textTheme.titleMedium,
                         ),
                         Text(
-                          'RM${subtotal.toStringAsFixed(2)}',
+                          formatMyr(subtotal),
                           style: Theme.of(context).textTheme.headlineMedium?.copyWith(
                             fontSize: 20,
                           ),
@@ -62,7 +65,7 @@ class CartScreen extends ConsumerWidget {
                         ),
                       ),
                       icon: const Icon(Icons.arrow_forward, size: 18),
-                      label: const Text('Checkout'),
+                      label: Text(l10n.cartCheckout),
                       style: FilledButton.styleFrom(
                         minimumSize: const Size.fromHeight(52),
                       ),
@@ -82,6 +85,7 @@ class _CartLineTile extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = AppLocalizations.of(context)!;
     final addOnLabel = line.addOns.isEmpty
         ? null
         : '+ ${line.addOns.map((a) => a.name).join(', ')}';
@@ -117,7 +121,7 @@ class _CartLineTile extends ConsumerWidget {
                 ],
                 const SizedBox(height: 4),
                 Text(
-                  'RM${line.lineTotal.toStringAsFixed(2)}',
+                  formatMyr(line.lineTotal),
                   style: const TextStyle(
                     fontWeight: FontWeight.w800,
                     color: AppColors.roast,
@@ -138,6 +142,7 @@ class _CartLineTile extends ConsumerWidget {
                   visualDensity: VisualDensity.compact,
                   icon: const Icon(Icons.remove_circle_outline, size: 20),
                   color: AppColors.roast,
+                  tooltip: l10n.a11yDecreaseQuantity,
                   onPressed: () => ref
                       .read(cartControllerProvider.notifier)
                       .updateQuantity(line.lineId, line.quantity - 1),
@@ -147,6 +152,7 @@ class _CartLineTile extends ConsumerWidget {
                   visualDensity: VisualDensity.compact,
                   icon: const Icon(Icons.add_circle_outline, size: 20),
                   color: AppColors.roast,
+                  tooltip: l10n.a11yIncreaseQuantity,
                   onPressed: () => ref
                       .read(cartControllerProvider.notifier)
                       .updateQuantity(line.lineId, line.quantity + 1),

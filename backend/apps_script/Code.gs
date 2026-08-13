@@ -55,18 +55,27 @@ function doGet(e) {
       case 'menu':
         return okResponse_(MenuService_getMenu());
       case 'orderStatus':
+        // Deliberately open, no apiKey: this is the guest "shareable
+        // tracking link" from requirements.md §3.6 — a plain bookmarkable
+        // URL by design, and an orderId alone doesn't unlock anything
+        // beyond that one order's own status/items/total.
         return okResponse_(OrderService_getOrderStatus(e.parameter.orderId));
       case 'memberOrders':
+        requireApiKeyFromParams_(e.parameter);
         return okResponse_(OrderService_getMemberOrders(e.parameter.memberId));
       case 'member':
+        requireApiKeyFromParams_(e.parameter);
         return okResponse_(MemberService_getMember(e.parameter.memberId));
       case 'rewards':
         return okResponse_(RewardService_getRewards());
       case 'memberVouchers':
+        requireApiKeyFromParams_(e.parameter);
         return okResponse_(VoucherService_getMemberVouchers(e.parameter.memberId));
       case 'stampHistory':
+        requireApiKeyFromParams_(e.parameter);
         return okResponse_(LoyaltyService_getStampHistory(e.parameter.memberId));
       case 'notifications':
+        requireApiKeyFromParams_(e.parameter);
         return okResponse_(NotificationService_getForMember(e.parameter.memberId));
       // ---- Admin (Phase 7): sensitive, gated beyond the plain apiKey ----
       case 'staffLookup':
@@ -1104,12 +1113,18 @@ function requireApiKey_(body) {
 
 // GET actions only receive e.parameter, not a JSON body — this adapts it
 // into the shape requireApiKey_/requireStaff_ expect so the same checks
-// work for both. GET admin actions (e.g. adminOrders) need this: unlike
-// the rest of this file's read endpoints, they return data for *every*
-// customer at once (order PII, aggregate revenue), not just the caller's
-// own record, so leaving them open like `menu` or `memberOrders` would be
-// a real information-disclosure gap, not just the accepted "shared apiKey"
-// risk documented elsewhere.
+// work for both. Applied to every GET action that takes a memberId
+// (member, memberOrders, memberVouchers, stampHistory, notifications) and
+// to the GET admin actions (adminOrders etc., via requireStaffFromParams_
+// below, which also calls this). `menu`/`rewards`/`orderStatus` stay open
+// on purpose — they're either public catalog data or (orderStatus) the
+// guest tracking link, which is meant to work as a bare URL. The member-
+// scoped ones are not: `member` alone returns email/phone/dob, so leaving
+// it open would let anyone who obtains a memberId (e.g. from the
+// membership QR code shown at checkout) pull that member's full profile,
+// order history, vouchers, and stamp history with no apiKey at all — a
+// real information-disclosure gap, not just the accepted "shared apiKey,
+// not per-user auth" risk documented in the README.
 function requireApiKeyFromParams_(params) {
   requireApiKey_({ apiKey: params.apiKey });
 }

@@ -7,9 +7,11 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../core/api_client.dart';
+import '../../core/currency.dart';
 import '../../core/outlet_info.dart';
 import '../../core/widgets/button_spinner.dart';
 import '../../core/widgets/section_header.dart';
+import '../../l10n/gen/app_localizations.dart';
 import '../../theme/app_colors.dart';
 import '../auth/auth_providers.dart';
 import '../auth/member_registration_service.dart';
@@ -51,38 +53,39 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
     final subtotal = ref.watch(cartSubtotalProvider);
     final estimatedDiscount = _estimateDiscount(cartLines, _selectedVoucher);
     final estimatedTotal = (subtotal - estimatedDiscount).clamp(0, double.infinity);
+    final l10n = AppLocalizations.of(context)!;
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Checkout')),
+      appBar: AppBar(title: Text(l10n.checkoutTitle)),
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
-          if (user == null) _buildSignInNudge(context),
+          if (user == null) _buildSignInNudge(context, l10n),
           _SectionCard(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 SectionHeader(
                   icon: user == null ? Icons.person_outline : Icons.verified_user,
-                  title: user == null ? 'Your details' : 'Signed in',
+                  title: user == null ? l10n.checkoutYourDetails : l10n.checkoutSignedIn,
                 ),
-                if (user == null) _buildGuestFields() else _buildMemberInfo(user),
+                if (user == null) _buildGuestFields(l10n) else _buildMemberInfo(user, l10n),
               ],
             ),
           ),
           if (user != null) ...[
             const SizedBox(height: 14),
-            _buildVoucherSelector(context, ref),
+            _buildVoucherSelector(context, ref, l10n),
           ],
           const SizedBox(height: 14),
           _SectionCard(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const SectionHeader(icon: Icons.schedule, title: 'Pickup time'),
+                SectionHeader(icon: Icons.schedule, title: l10n.checkoutPickupTime),
                 RadioListTile<_PickupMode>(
                   contentPadding: EdgeInsets.zero,
-                  title: const Text('ASAP'),
+                  title: Text(l10n.checkoutAsap),
                   value: _PickupMode.asap,
                   groupValue: _pickupMode,
                   activeColor: AppColors.amberDark,
@@ -92,8 +95,8 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
                   contentPadding: EdgeInsets.zero,
                   title: Text(
                     _scheduledTime == null
-                        ? 'Schedule for later'
-                        : 'Pickup at ${_scheduledTime!.format(context)}',
+                        ? l10n.checkoutScheduleForLater
+                        : l10n.checkoutPickupAt(_scheduledTime!.format(context)),
                   ),
                   value: _PickupMode.scheduled,
                   groupValue: _pickupMode,
@@ -109,7 +112,7 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
                   },
                 ),
                 Text(
-                  'Outlet hours: ${OutletInfo.hoursDisplay}',
+                  l10n.checkoutOutletHours(OutletInfo.hoursDisplay),
                   style: Theme.of(context).textTheme.bodySmall,
                 ),
               ],
@@ -120,14 +123,16 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const SectionHeader(icon: Icons.receipt_long, title: 'Order summary'),
+                SectionHeader(icon: Icons.receipt_long, title: l10n.checkoutOrderSummary),
                 for (final line in cartLines)
                   Padding(
                     padding: const EdgeInsets.symmetric(vertical: 4),
                     child: Row(
                       children: [
-                        Expanded(child: Text('${line.quantity}× ${line.name} (${line.variant})')),
-                        Text('RM${line.lineTotal.toStringAsFixed(2)}'),
+                        Expanded(
+                          child: Text(l10n.checkoutLineItem(line.quantity, line.name, line.variant)),
+                        ),
+                        Text(formatMyr(line.lineTotal)),
                       ],
                     ),
                   ),
@@ -136,14 +141,14 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
                     padding: const EdgeInsets.symmetric(vertical: 4),
                     child: Row(
                       children: [
-                        const Expanded(
+                        Expanded(
                           child: Text(
-                            'Voucher discount',
-                            style: TextStyle(color: AppColors.success, fontWeight: FontWeight.w700),
+                            l10n.checkoutVoucherDiscount,
+                            style: const TextStyle(color: AppColors.success, fontWeight: FontWeight.w700),
                           ),
                         ),
                         Text(
-                          '-RM${estimatedDiscount.toStringAsFixed(2)}',
+                          '-${formatMyr(estimatedDiscount)}',
                           style: const TextStyle(color: AppColors.success, fontWeight: FontWeight.w700),
                         ),
                       ],
@@ -152,10 +157,10 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
                 const Divider(),
                 Row(
                   children: [
-                    Text('Total', style: Theme.of(context).textTheme.titleMedium),
+                    Text(l10n.commonTotal, style: Theme.of(context).textTheme.titleMedium),
                     const Spacer(),
                     Text(
-                      'RM${estimatedTotal.toStringAsFixed(2)}',
+                      formatMyr(estimatedTotal),
                       style: Theme.of(context).textTheme.headlineMedium?.copyWith(fontSize: 20),
                     ),
                   ],
@@ -164,7 +169,7 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
                   Padding(
                     padding: const EdgeInsets.only(top: 4),
                     child: Text(
-                      'Final discount is confirmed by the server when you place the order.',
+                      l10n.checkoutDiscountNote,
                       style: Theme.of(context).textTheme.bodySmall,
                     ),
                   ),
@@ -191,7 +196,7 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
             style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(54)),
             child: _isPlacingOrder
                 ? const ButtonSpinner()
-                : const Text('Place order'),
+                : Text(l10n.checkoutPlaceOrder),
           ),
           const SizedBox(height: 12),
         ],
@@ -199,7 +204,7 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
     );
   }
 
-  Widget _buildSignInNudge(BuildContext context) {
+  Widget _buildSignInNudge(BuildContext context, AppLocalizations l10n) {
     return Container(
       margin: const EdgeInsets.only(bottom: 14),
       padding: const EdgeInsets.all(14),
@@ -213,54 +218,54 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
         children: [
           const Icon(Icons.stars, color: AppColors.ink),
           const SizedBox(width: 10),
-          const Expanded(
+          Expanded(
             child: Text(
-              'Sign in to earn stamp points on this order',
-              style: TextStyle(fontWeight: FontWeight.w700, color: AppColors.ink),
+              l10n.checkoutNudgeText,
+              style: const TextStyle(fontWeight: FontWeight.w700, color: AppColors.ink),
             ),
           ),
           FilledButton(
             onPressed: () => Navigator.of(context).push(
               MaterialPageRoute<void>(builder: (_) => const SignInChooserScreen()),
             ),
-            child: const Text('Sign in'),
+            child: Text(l10n.checkoutSignInButton),
           ),
         ],
       ),
     );
   }
 
-  Widget _buildGuestFields() {
+  Widget _buildGuestFields(AppLocalizations l10n) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         TextField(
           controller: _guestNameController,
-          decoration: const InputDecoration(labelText: 'Name'),
+          decoration: InputDecoration(labelText: l10n.commonName),
         ),
         const SizedBox(height: 12),
         TextField(
           controller: _guestPhoneController,
           keyboardType: TextInputType.phone,
-          decoration: const InputDecoration(
-            labelText: 'Phone number',
-            hintText: '+60123456789',
+          decoration: InputDecoration(
+            labelText: l10n.checkoutPhoneLabel,
+            hintText: l10n.checkoutPhoneHint,
           ),
         ),
       ],
     );
   }
 
-  Widget _buildMemberInfo(User user) {
+  Widget _buildMemberInfo(User user, AppLocalizations l10n) {
     return ListTile(
       contentPadding: EdgeInsets.zero,
       leading: const Icon(Icons.check_circle, color: AppColors.success),
-      title: Text(user.displayName ?? user.email ?? user.phoneNumber ?? 'Member'),
-      subtitle: const Text("You'll earn Copei Stamp points on this order."),
+      title: Text(user.displayName ?? user.email ?? user.phoneNumber ?? l10n.checkoutMemberFallback),
+      subtitle: Text(l10n.checkoutMemberNote),
     );
   }
 
-  Widget _buildVoucherSelector(BuildContext context, WidgetRef ref) {
+  Widget _buildVoucherSelector(BuildContext context, WidgetRef ref, AppLocalizations l10n) {
     final vouchersAsync = ref.watch(usableVouchersProvider);
     return vouchersAsync.when(
       loading: () => const SizedBox.shrink(),
@@ -271,18 +276,18 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const SectionHeader(icon: Icons.local_offer, title: 'Apply a voucher'),
+              SectionHeader(icon: Icons.local_offer, title: l10n.checkoutApplyVoucher),
               DropdownButton<Voucher?>(
                 isExpanded: true,
                 value: _selectedVoucher,
-                hint: const Text('None'),
+                hint: Text(l10n.checkoutVoucherNone),
                 underline: const SizedBox.shrink(),
                 items: [
-                  const DropdownMenuItem<Voucher?>(value: null, child: Text('None')),
+                  DropdownMenuItem<Voucher?>(value: null, child: Text(l10n.checkoutVoucherNone)),
                   for (final voucher in vouchers)
                     DropdownMenuItem<Voucher?>(
                       value: voucher,
-                      child: Text('${voucher.displayName} (${voucher.code})'),
+                      child: Text(l10n.checkoutVoucherItem(voucher.displayName, voucher.code)),
                     ),
                 ],
                 onChanged: (voucher) => setState(() => _selectedVoucher = voucher),
@@ -338,26 +343,26 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
   }
 
   Future<void> _placeOrder() async {
+    final l10n = AppLocalizations.of(context)!;
     final user = ref.read(authStateChangesProvider).value;
     final cartLines = ref.read(cartControllerProvider);
     setState(() => _errorMessage = null);
 
     if (cartLines.isEmpty) {
-      setState(() => _errorMessage = 'Your cart is empty.');
+      setState(() => _errorMessage = l10n.checkoutErrorEmptyCart);
       return;
     }
     if (user == null &&
         (_guestNameController.text.trim().isEmpty ||
             _guestPhoneController.text.trim().isEmpty)) {
-      setState(() => _errorMessage = 'Please enter your name and phone number.');
+      setState(() => _errorMessage = l10n.checkoutErrorGuestDetails);
       return;
     }
     if (_pickupMode == _PickupMode.scheduled && _scheduledTime != null) {
       final hour = _scheduledTime!.hour;
       if (hour < OutletInfo.openHour || hour >= OutletInfo.closeHour) {
         setState(
-          () => _errorMessage =
-              'Please pick a time within outlet hours (${OutletInfo.hoursDisplay}).',
+          () => _errorMessage = l10n.checkoutErrorOutletHours(OutletInfo.hoursDisplay),
         );
         return;
       }
@@ -399,7 +404,7 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
     } on ApiException catch (e) {
       setState(() => _errorMessage = e.message);
     } catch (e) {
-      setState(() => _errorMessage = 'Could not place order: $e');
+      setState(() => _errorMessage = l10n.checkoutErrorGeneric(e.toString()));
     } finally {
       if (mounted) setState(() => _isPlacingOrder = false);
     }

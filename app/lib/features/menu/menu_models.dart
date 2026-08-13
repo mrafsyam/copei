@@ -29,6 +29,16 @@ class MenuItem {
   final double? priceHot;
   final String? badge;
 
+  Map<String, dynamic> toJson() => {
+    'itemId': itemId,
+    'category': category,
+    'name': name,
+    'description': description,
+    'priceIced': priceIced,
+    'priceHot': priceHot,
+    'badge': badge,
+  };
+
   double? get startingPrice {
     final prices = [
       priceIced,

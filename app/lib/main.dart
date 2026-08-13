@@ -1,9 +1,11 @@
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'core/locale_provider.dart';
 import 'features/admin/admin_gate_screen.dart';
 import 'features/auth/auth_providers.dart';
 import 'features/auth/profile_screen.dart';
@@ -17,6 +19,7 @@ import 'features/order/order_history_screen.dart';
 import 'features/order/order_status_screen.dart';
 import 'features/outlet/visit_us_screen.dart';
 import 'firebase_options.dart';
+import 'l10n/gen/app_localizations.dart';
 import 'theme/app_colors.dart';
 import 'theme/app_theme.dart';
 import 'theme/illustrations.dart';
@@ -78,15 +81,23 @@ Future<void> main() async {
   );
 }
 
-class CopeiCoffeeApp extends StatelessWidget {
+class CopeiCoffeeApp extends ConsumerWidget {
   const CopeiCoffeeApp({super.key});
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     return MaterialApp.router(
-      title: 'Copei Coffee',
+      onGenerateTitle: (context) => AppLocalizations.of(context)!.appTitle,
       debugShowCheckedModeBanner: false,
       theme: AppTheme.light,
+      locale: ref.watch(localeProvider),
+      localizationsDelegates: const [
+        AppLocalizations.delegate,
+        GlobalMaterialLocalizations.delegate,
+        GlobalWidgetsLocalizations.delegate,
+        GlobalCupertinoLocalizations.delegate,
+      ],
+      supportedLocales: AppLocalizations.supportedLocales,
       routerConfig: _router,
     );
   }
@@ -115,6 +126,7 @@ class _HomeShellState extends ConsumerState<HomeShell> {
     if (prefs.getBool(_seenLaunchPromptKey) ?? false) return;
     await prefs.setBool(_seenLaunchPromptKey, true);
     if (!mounted) return;
+    final l10n = AppLocalizations.of(context)!;
     showModalBottomSheet<void>(
       context: context,
       builder: (context) => Padding(
@@ -123,22 +135,18 @@ class _HomeShellState extends ConsumerState<HomeShell> {
           mainAxisSize: MainAxisSize.min,
           children: [
             Text(
-              'Join the Copei Coffee Club',
+              l10n.joinClubTitle,
               style: Theme.of(context).textTheme.titleLarge,
             ),
             const SizedBox(height: 8),
-            const Text(
-              'Sign up for a free Buy 1 Free 1 welcome voucher and start '
-              'earning stamps on every order.',
-              textAlign: TextAlign.center,
-            ),
+            Text(l10n.joinClubBody, textAlign: TextAlign.center),
             const SizedBox(height: 16),
             Row(
               children: [
                 Expanded(
                   child: OutlinedButton(
                     onPressed: () => Navigator.of(context).pop(),
-                    child: const Text('Not now'),
+                    child: Text(l10n.notNow),
                   ),
                 ),
                 const SizedBox(width: 12),
@@ -148,7 +156,7 @@ class _HomeShellState extends ConsumerState<HomeShell> {
                       Navigator.of(context).pop();
                       _openSignIn();
                     },
-                    child: const Text('Sign up'),
+                    child: Text(l10n.signUp),
                   ),
                 ),
               ],
@@ -199,6 +207,7 @@ class _HomeShellState extends ConsumerState<HomeShell> {
   Widget build(BuildContext context) {
     final user = ref.watch(authStateChangesProvider).value;
     final cartCount = ref.watch(cartItemCountProvider);
+    final l10n = AppLocalizations.of(context)!;
     // Fire-and-forget: registers this device's FCM token once per
     // sign-in. See push_registration.dart for why failures are swallowed.
     ref.watch(pushRegistrationProvider);
@@ -213,7 +222,7 @@ class _HomeShellState extends ConsumerState<HomeShell> {
             const CopeiMark(size: 34),
             const SizedBox(width: 10),
             Text(
-              'Copei Coffee',
+              l10n.appTitle,
               style: Theme.of(context).textTheme.titleLarge?.copyWith(
                 fontSize: 19,
               ),
@@ -223,28 +232,30 @@ class _HomeShellState extends ConsumerState<HomeShell> {
         actions: [
           IconButton(
             icon: const Icon(Icons.storefront),
-            tooltip: 'Visit Us',
+            tooltip: l10n.tooltipVisitUs,
             onPressed: _openVisitUs,
           ),
           IconButton(
             icon: const Icon(Icons.notifications_outlined),
-            tooltip: 'Notifications',
+            tooltip: l10n.tooltipNotifications,
             onPressed: _openNotifications,
           ),
           if (user != null)
             IconButton(
               icon: const Icon(Icons.receipt_long),
-              tooltip: 'Order History',
+              tooltip: l10n.tooltipOrderHistory,
               onPressed: _openOrderHistory,
             ),
           IconButton(
             icon: Badge(
               label: Text('$cartCount'),
               isLabelVisible: cartCount > 0,
-              backgroundColor: AppColors.red,
+              // redDark, not red — white text on plain red falls short of
+              // WCAG AA contrast at this badge's small text size.
+              backgroundColor: AppColors.redDark,
               child: const Icon(Icons.shopping_cart),
             ),
-            tooltip: 'Cart',
+            tooltip: l10n.tooltipCart,
             onPressed: _openCart,
           ),
           if (user == null)
@@ -254,13 +265,13 @@ class _HomeShellState extends ConsumerState<HomeShell> {
             // width. Matches the icon-only style of the other actions.
             IconButton(
               icon: const Icon(Icons.login),
-              tooltip: 'Sign In',
+              tooltip: l10n.tooltipSignIn,
               onPressed: _openSignIn,
             )
           else
             IconButton(
               icon: const Icon(Icons.person),
-              tooltip: 'Profile',
+              tooltip: l10n.tooltipProfile,
               onPressed: _openProfile,
             ),
           const SizedBox(width: 4),
@@ -285,15 +296,16 @@ class _HeroBanner extends StatelessWidget {
 
   final bool signedIn;
 
-  String get _greeting {
+  String _greeting(AppLocalizations l10n) {
     final hour = DateTime.now().hour;
-    if (hour < 12) return 'Good morning';
-    if (hour < 17) return 'Good afternoon';
-    return 'Good evening';
+    if (hour < 12) return l10n.greetingMorning;
+    if (hour < 17) return l10n.greetingAfternoon;
+    return l10n.greetingEvening;
   }
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
     return ClipPath(
       clipper: const WaveBottomClipper(),
       child: Container(
@@ -319,7 +331,9 @@ class _HeroBanner extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        '$_greeting${signedIn ? '' : ', friend'}!',
+                        signedIn
+                            ? l10n.homeGreetingMember(_greeting(l10n))
+                            : l10n.homeGreetingGuest(_greeting(l10n)),
                         style: const TextStyle(
                           fontSize: 22,
                           fontWeight: FontWeight.w900,
@@ -328,9 +342,9 @@ class _HeroBanner extends StatelessWidget {
                         ),
                       ),
                       const SizedBox(height: 4),
-                      const Text(
-                        'Freshly brewed, always on time ☕',
-                        style: TextStyle(
+                      Text(
+                        l10n.heroSubtitle,
+                        style: const TextStyle(
                           fontSize: 13.5,
                           fontWeight: FontWeight.w600,
                           color: AppColors.inkSoft,
