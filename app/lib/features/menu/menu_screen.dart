@@ -50,7 +50,9 @@ class _MenuScreenState extends ConsumerState<MenuScreen> {
 
         return Column(
           children: [
-            if (result.isFromCache) _StaleMenuBanner(cachedAt: result.cachedAt),
+            if (result.source == MenuSource.cache)
+              _StaleMenuBanner(cachedAt: result.cachedAt),
+            if (result.source == MenuSource.dummy) const _DummyMenuBanner(),
             _CategoryChipRow(
               categories: categories,
               selected: selected,
@@ -182,6 +184,44 @@ class _StaleMenuBanner extends StatelessWidget {
               when == null
                   ? l10n.menuStaleBannerNoDate
                   : l10n.menuStaleBannerWithDate(when),
+              style: Theme.of(
+                context,
+              ).textTheme.bodyMedium?.copyWith(color: AppColors.inkSoft),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Shown when there's no live backend *and* nothing cached yet (most
+/// commonly: first run, before `setup-instructions/03`+`04` are done) —
+/// falling back to the bundled sample menu (`dummy_menu.dart`) instead of
+/// a bare error, but always clearly labeled so real-looking sample prices
+/// are never mistaken for live ones.
+class _DummyMenuBanner extends StatelessWidget {
+  const _DummyMenuBanner();
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
+    return Container(
+      width: double.infinity,
+      margin: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+      decoration: BoxDecoration(
+        color: AppColors.amberPale,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: AppColors.amberDark),
+      ),
+      child: Row(
+        children: [
+          const Icon(Icons.visibility_outlined, size: 18, color: AppColors.inkSoft),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(
+              l10n.menuDummyBanner,
               style: Theme.of(
                 context,
               ).textTheme.bodyMedium?.copyWith(color: AppColors.inkSoft),

@@ -121,26 +121,30 @@ void main() {
     expect(find.text('No items on the menu yet'), findsOneWidget);
   });
 
-  testWidgets('shows an error message when the fetch fails', (tester) async {
-    final client = MockClient((request) async {
-      return http.Response(jsonEncode({'ok': false, 'error': 'Backend unreachable'}), 200);
-    });
-    await tester.pumpWidget(
-      ProviderScope(
-        // Matches main.dart's real ProviderScope: without this, a
-        // deliberately-failing fetch (the error/no-cache case below)
-        // triggers Riverpod 3's default silent retry-with-backoff, whose
-        // Timer can outlive the test and fire during a later one.
-        retry: (retryCount, error) => null,
-        overrides: [apiClientProvider.overrideWithValue(ApiClient(client: client))],
-        child: _localizedMenu,
-      ),
-    );
-    await tester.pumpAndSettle();
+  testWidgets(
+    'falls back to the bundled sample menu (with a banner) when the fetch fails and nothing is cached',
+    (tester) async {
+      final client = MockClient((request) async {
+        return http.Response(jsonEncode({'ok': false, 'error': 'Backend unreachable'}), 200);
+      });
+      await tester.pumpWidget(
+        ProviderScope(
+          // Matches main.dart's real ProviderScope: without this, a
+          // deliberately-failing fetch triggers Riverpod 3's default
+          // silent retry-with-backoff, whose Timer can outlive the test
+          // and fire during a later one.
+          retry: (retryCount, error) => null,
+          overrides: [apiClientProvider.overrideWithValue(ApiClient(client: client))],
+          child: _localizedMenu,
+        ),
+      );
+      await tester.pumpAndSettle();
 
-    expect(find.textContaining('Could not load the menu'), findsOneWidget);
-    expect(find.textContaining('Backend unreachable'), findsOneWidget);
-  });
+      expect(find.textContaining('Showing a sample menu'), findsOneWidget);
+      // A real item from the bundled sample menu (see dummy_menu.dart).
+      expect(find.text('Latte'), findsWidgets);
+    },
+  );
 
   testWidgets('falls back to a cached menu with a banner when the fetch fails', (tester) async {
     SharedPreferences.setMockInitialValues({

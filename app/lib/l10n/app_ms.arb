@@ -35,6 +35,7 @@
   "menuStaleBannerWithDate": "Tidak dapat menghubungi pelayan — menunjukkan menu yang disimpan pada {date}.",
   "menuStaleBannerNoDate": "Tidak dapat menghubungi pelayan — menunjukkan salinan menu yang disimpan.",
   "menuLoadError": "Tidak dapat memuatkan menu: {error}",
+  "menuDummyBanner": "Menunjukkan menu contoh (data demo) — sambungkan pelayan sebenar untuk melihat harga dan ketersediaan sebenar.",
 
   "itemTemperature": "Suhu",
   "itemVariantIced": "Ais · {price}",

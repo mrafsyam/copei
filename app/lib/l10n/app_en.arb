@@ -40,6 +40,7 @@
   "menuStaleBannerNoDate": "Couldn't reach the server — showing a saved copy of the menu.",
   "menuLoadError": "Could not load the menu: {error}",
   "@menuLoadError": {"placeholders": {"error": {"type": "String"}}},
+  "menuDummyBanner": "Showing a sample menu (demo data) — connect a live backend to see real prices and availability.",
 
   "itemTemperature": "Temperature",
   "itemVariantIced": "Iced · {price}",
