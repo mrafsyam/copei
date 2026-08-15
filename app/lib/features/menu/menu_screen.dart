@@ -63,8 +63,6 @@ class _MenuScreenState extends ConsumerState<MenuScreen> {
               child: ListView(
                 padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
                 children: [
-                  const _PromoMenuBanner(),
-                  const SizedBox(height: 16),
                   for (final category in visibleCategories) ...[
                     Padding(
                       padding: const EdgeInsets.only(bottom: 10, top: 4),
@@ -311,47 +309,6 @@ class _MenuItemCard extends StatelessWidget {
                   ),
               ],
             ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-/// The full printed menu board as a promotional image, shown above the
-/// item list. `errorBuilder` collapses it to nothing if the asset is ever
-/// missing, so a bad/renamed image can't break the menu screen. Wrapped in
-/// a fixed `AspectRatio` (the source photo's actual 2560×1717 ratio) rather
-/// than letting `Image` size itself from the decoded frame — inside a
-/// `ListView`, height is otherwise unconstrained until decode completes, so
-/// the banner's height (and therefore everything below it) would jump
-/// around, and any list items further down than the viewport + cache
-/// extent at that moment wouldn't even be built yet.
-class _PromoMenuBanner extends StatelessWidget {
-  const _PromoMenuBanner();
-
-  // A fixed strip height, not the source photo's full (very tall, ~3:2
-  // portrait) aspect ratio — this is a decorative teaser above the item
-  // list, not a full reproduction of the board, and letting it claim the
-  // photo's native height would push most of the actual menu below the
-  // fold on a typical phone screen.
-  static const _height = 160.0;
-
-  @override
-  Widget build(BuildContext context) {
-    return SizedBox(
-      height: _height,
-      child: Container(
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(20),
-          border: Border.all(color: AppColors.outline),
-        ),
-        child: ClipRRect(
-          borderRadius: BorderRadius.circular(19),
-          child: Image.asset(
-            'assets/menu/copei_menu.jpg',
-            fit: BoxFit.cover,
-            errorBuilder: (context, error, stackTrace) => const SizedBox.shrink(),
           ),
         ),
       ),

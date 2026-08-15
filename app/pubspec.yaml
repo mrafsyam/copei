@@ -77,7 +77,6 @@ flutter:
   #   - images/a_dot_burr.jpeg
   #   - images/a_dot_ham.jpeg
   assets:
-    - assets/menu/copei_menu.jpg
     - assets/brand/copei_van.png
     - assets/menu/items/
 
