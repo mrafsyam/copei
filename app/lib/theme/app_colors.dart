@@ -38,6 +38,9 @@ abstract final class AppColors {
   // pair at the small (12-13px) sizes status pills actually render at;
   // the lighter originals only cleared the "large text" 3:1 bar.
   static const Color success = Color(0xFF29702D); // was 0xFF2E7D32
+  /// WhatsApp-style green, darkened from the brand #25D366 so white text
+  /// on it passes WCAG AA (about 5.4:1).
+  static const Color whatsApp = Color(0xFF0E7A43);
   static const Color successBg = Color(0xFFE3F2E3);
   static const Color warning = Color(0xFF975A00); // was 0xFFB26A00
   static const Color warningBg = Color(0xFFFCEACC);

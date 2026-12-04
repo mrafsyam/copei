@@ -1,55 +1,72 @@
+import 'package:copei_coffee/features/menu/menu_data.dart';
 import 'package:copei_coffee/features/menu/menu_models.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
-  group('MenuItem.fromJson', () {
-    test('parses all fields', () {
-      final item = MenuItem.fromJson(const {
-        'itemId': 'i1',
-        'category': 'Latte',
-        'name': 'Iced Latte',
-        'description': 'Smooth and creamy',
-        'priceIced': 9.9,
-        'priceHot': 8.9,
-        'badge': 'New',
-      });
-      expect(item.itemId, 'i1');
-      expect(item.category, 'Latte');
-      expect(item.name, 'Iced Latte');
-      expect(item.priceIced, 9.9);
-      expect(item.priceHot, 8.9);
-      expect(item.badge, 'New');
-    });
+  const latte = MenuItem(
+    itemId: 'latte',
+    category: 'Latte',
+    name: 'Latte',
+    description: '',
+    priceIced: 10,
+    priceHot: 9,
+    flavours: [
+      Flavour(name: 'Hazelnut', priceIced: 11, priceHot: 10),
+      Flavour(name: 'Akasia Honey', priceIced: 12, priceHot: 11),
+    ],
+  );
 
-    test('defaults missing optional fields', () {
-      final item = MenuItem.fromJson(const {'itemId': 'i1'});
-      expect(item.category, '');
-      expect(item.name, '');
-      expect(item.description, '');
-      expect(item.priceIced, isNull);
-      expect(item.priceHot, isNull);
-      expect(item.badge, isNull);
-    });
+  test('priceFor uses the flavour price when a flavour is picked', () {
+    expect(latte.priceFor('iced'), 10);
+    expect(latte.priceFor('hot'), 9);
+    expect(latte.priceFor('iced', flavour: latte.flavours[1]), 12);
   });
 
-  group('MenuItem.startingPrice', () {
-    test('returns the lower of iced/hot when both are set', () {
-      final item = MenuItem.fromJson(const {
-        'itemId': 'i1',
-        'priceIced': 12.0,
-        'priceHot': 9.0,
-      });
-      expect(item.startingPrice, 9.0);
+  test('startingPrice is the cheapest across temperatures and flavours', () {
+    expect(latte.startingPrice, 9);
+    expect(latte.hasPriceRange, isTrue);
+  });
+
+  test('a single-price item has no price range', () {
+    const tea = MenuItem(
+      itemId: 't',
+      category: 'Tea & Soda',
+      name: 'Tea',
+      description: '',
+      priceIced: 7,
+    );
+    expect(tea.hasPriceRange, isFalse);
+    expect(tea.hasVariant('hot'), isFalse);
+  });
+
+  group('bundled menu', () {
+    test('matches the menu board: 23 drinks in 6 categories', () {
+      expect(copeiMenu, hasLength(23));
+      expect(copeiMenu.map((i) => i.category).toSet(), hasLength(6));
     });
 
-    test('returns the only price when one variant is unavailable', () {
-      final item = MenuItem.fromJson(const {'itemId': 'i1', 'priceHot': 7.5});
-      expect(item.startingPrice, 7.5);
+    test('has the flavour lists from the board', () {
+      int flavours(String id) => copeiMenu.firstWhere((i) => i.itemId == id).flavours.length;
+      expect(flavours('latte'), 7);
+      expect(flavours('matcha-latte'), 4);
+      expect(flavours('chocolate'), 3);
+      expect(flavours('white-coffee'), 4);
+      expect(flavours('spanish-latte'), 4);
     });
 
-    test('returns null when neither price is set', () {
-      final item = MenuItem.fromJson(const {'itemId': 'i1'});
-      expect(item.startingPrice, isNull);
+    test('teas and sodas take no add-ons; other drinks do', () {
+      for (final item in copeiMenu) {
+        expect(item.allowsAddOns, item.category != 'Tea & Soda', reason: item.name);
+      }
+    });
+
+    test('every item and flavour has at least one price', () {
+      for (final item in copeiMenu) {
+        expect(item.startingPrice, isNotNull, reason: item.name);
+        for (final f in item.flavours) {
+          expect(f.priceIced ?? f.priceHot, isNotNull, reason: '${item.name} ${f.name}');
+        }
+      }
     });
   });
 }

@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:intl/intl.dart';
 
 import '../../core/currency.dart';
 import '../../core/widgets/category_avatar.dart';
@@ -23,65 +22,50 @@ class _MenuScreenState extends ConsumerState<MenuScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final menuAsync = ref.watch(menuByCategoryProvider);
+    final byCategory = ref.watch(menuByCategoryProvider);
     final l10n = AppLocalizations.of(context)!;
 
-    return menuAsync.when(
-      loading: () => const Center(child: CircularProgressIndicator()),
-      error: (error, _) => Center(
-        child: Padding(
-          padding: const EdgeInsets.all(24),
-          child: Text(l10n.menuLoadError(error.toString()), textAlign: TextAlign.center),
-        ),
-      ),
-      data: (result) {
-        final byCategory = result.categories;
-        if (byCategory.isEmpty) {
-          return EmptyState(
-            icon: Icons.coffee_maker_outlined,
-            title: l10n.menuEmptyTitle,
-            subtitle: l10n.menuEmptySubtitle,
-          );
-        }
-        final categories = byCategory.keys.toList();
-        final selected = categories.contains(_selectedCategory) ? _selectedCategory : null;
-        final visibleCategories =
-            selected == null ? categories : categories.where((c) => c == selected);
+    if (byCategory.isEmpty) {
+      return EmptyState(
+        icon: Icons.coffee_maker_outlined,
+        title: l10n.menuEmptyTitle,
+        subtitle: l10n.menuEmptySubtitle,
+      );
+    }
+    final categories = byCategory.keys.toList();
+    final selected = categories.contains(_selectedCategory) ? _selectedCategory : null;
+    final visibleCategories =
+        selected == null ? categories : categories.where((c) => c == selected);
 
-        return Column(
-          children: [
-            if (result.source == MenuSource.cache)
-              _StaleMenuBanner(cachedAt: result.cachedAt),
-            if (result.source == MenuSource.dummy) const _DummyMenuBanner(),
-            _CategoryChipRow(
-              categories: categories,
-              selected: selected,
-              allLabel: l10n.menuCategoryAll,
-              onSelect: (category) => setState(() => _selectedCategory = category),
-            ),
-            Expanded(
-              child: ListView(
-                padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
-                children: [
-                  for (final category in visibleCategories) ...[
-                    Padding(
-                      padding: const EdgeInsets.only(bottom: 10, top: 4),
-                      child: Text(
-                        category,
-                        style: Theme.of(context).textTheme.headlineMedium?.copyWith(
-                          fontSize: 20,
-                        ),
-                      ),
+    return Column(
+      children: [
+        _CategoryChipRow(
+          categories: categories,
+          selected: selected,
+          allLabel: l10n.menuCategoryAll,
+          onSelect: (category) => setState(() => _selectedCategory = category),
+        ),
+        Expanded(
+          child: ListView(
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
+            children: [
+              for (final category in visibleCategories) ...[
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 10, top: 4),
+                  child: Text(
+                    category,
+                    style: Theme.of(context).textTheme.headlineMedium?.copyWith(
+                      fontSize: 20,
                     ),
-                    for (final item in byCategory[category]!) _MenuItemCard(item: item),
-                    const SizedBox(height: 12),
-                  ],
-                ],
-              ),
-            ),
-          ],
-        );
-      },
+                  ),
+                ),
+                for (final item in byCategory[category]!) _MenuItemCard(item: item),
+                const SizedBox(height: 12),
+              ],
+            ],
+          ),
+        ),
+      ],
     );
   }
 }
@@ -149,88 +133,6 @@ class _CategoryChip extends StatelessWidget {
   }
 }
 
-/// Shown above the category chips when the live menu fetch failed and
-/// we're falling back to the last successfully cached menu — makes the
-/// degraded state visible instead of silently passing off stale prices/
-/// availability as current.
-class _StaleMenuBanner extends StatelessWidget {
-  const _StaleMenuBanner({required this.cachedAt});
-
-  final DateTime? cachedAt;
-
-  @override
-  Widget build(BuildContext context) {
-    final l10n = AppLocalizations.of(context)!;
-    final when = cachedAt == null
-        ? null
-        : DateFormat('d MMM, h:mm a').format(cachedAt!.toLocal());
-    return Container(
-      width: double.infinity,
-      margin: const EdgeInsets.fromLTRB(16, 8, 16, 0),
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-      decoration: BoxDecoration(
-        color: AppColors.amberPale,
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: AppColors.amberDark),
-      ),
-      child: Row(
-        children: [
-          const Icon(Icons.cloud_off, size: 18, color: AppColors.inkSoft),
-          const SizedBox(width: 8),
-          Expanded(
-            child: Text(
-              when == null
-                  ? l10n.menuStaleBannerNoDate
-                  : l10n.menuStaleBannerWithDate(when),
-              style: Theme.of(
-                context,
-              ).textTheme.bodyMedium?.copyWith(color: AppColors.inkSoft),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-/// Shown when there's no live backend *and* nothing cached yet (most
-/// commonly: first run, before `setup-instructions/03`+`04` are done) —
-/// falling back to the bundled sample menu (`dummy_menu.dart`) instead of
-/// a bare error, but always clearly labeled so real-looking sample prices
-/// are never mistaken for live ones.
-class _DummyMenuBanner extends StatelessWidget {
-  const _DummyMenuBanner();
-
-  @override
-  Widget build(BuildContext context) {
-    final l10n = AppLocalizations.of(context)!;
-    return Container(
-      width: double.infinity,
-      margin: const EdgeInsets.fromLTRB(16, 8, 16, 0),
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-      decoration: BoxDecoration(
-        color: AppColors.amberPale,
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: AppColors.amberDark),
-      ),
-      child: Row(
-        children: [
-          const Icon(Icons.visibility_outlined, size: 18, color: AppColors.inkSoft),
-          const SizedBox(width: 8),
-          Expanded(
-            child: Text(
-              l10n.menuDummyBanner,
-              style: Theme.of(
-                context,
-              ).textTheme.bodyMedium?.copyWith(color: AppColors.inkSoft),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
 class _MenuItemCard extends StatelessWidget {
   const _MenuItemCard({required this.item});
 
@@ -239,6 +141,7 @@ class _MenuItemCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final price = item.startingPrice;
+    final l10n = AppLocalizations.of(context)!;
     return Padding(
       padding: const EdgeInsets.only(bottom: 12),
       child: Material(
@@ -299,7 +202,7 @@ class _MenuItemCard extends StatelessWidget {
                       borderRadius: BorderRadius.circular(30),
                     ),
                     child: Text(
-                      formatMyr(price),
+                      item.hasPriceRange ? l10n.menuPriceFrom(formatMyr(price)) : formatMyr(price),
                       style: const TextStyle(
                         fontWeight: FontWeight.w800,
                         color: AppColors.roast,

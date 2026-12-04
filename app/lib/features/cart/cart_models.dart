@@ -12,11 +12,9 @@ class CartAddOn {
   Map<String, dynamic> toJson() => {'name': name, 'price': price};
 }
 
-/// Fixed add-on catalog matching the "Latte Selections" pricing on the
-/// physical menu board (Extra Shot RM3, Syrup RM2). The backend doesn't
-/// validate these server-side yet — see the "Voucher/discount amounts...
-/// trusted from the caller" note in backend/apps_script/README.md, which
-/// applies here too.
+/// Fixed add-on catalog from the physical menu board (Extra Shot RM3,
+/// Syrup RM2). Offered on every drink except teas and sodas (see
+/// [MenuItem.allowsAddOns]).
 const addOnCatalog = [
   CartAddOn(name: 'Extra Shot', price: 3),
   CartAddOn(name: 'Syrup', price: 2),
@@ -28,6 +26,7 @@ class CartLine {
     required this.itemId,
     required this.name,
     required this.variant,
+    this.flavour,
     required this.unitPrice,
     required this.addOns,
     required this.quantity,
@@ -37,6 +36,7 @@ class CartLine {
   final String itemId;
   final String name;
   final String variant; // 'iced' or 'hot'
+  final String? flavour; // e.g. 'Hazelnut'; null for the original drink
   final double unitPrice;
   final List<CartAddOn> addOns;
   final int quantity;
@@ -49,15 +49,20 @@ class CartLine {
     itemId: itemId,
     name: name,
     variant: variant,
+    flavour: flavour,
     unitPrice: unitPrice,
     addOns: addOns,
     quantity: quantity ?? this.quantity,
   );
 
-  Map<String, dynamic> toOrderLineJson() => {
-    'itemId': itemId,
-    'variant': variant,
-    'quantity': quantity,
-    'addOns': addOns.map((a) => a.toJson()).toList(),
-  };
+  /// "Latte (Iced, Hazelnut)": the drink with its temperature and
+  /// flavour, used in the cart, at checkout and in the WhatsApp message.
+  String get title {
+    final temp = variant == 'iced' ? 'Iced' : 'Hot';
+    return flavour == null ? '$name ($temp)' : '$name ($temp, $flavour)';
+  }
+
+  /// "+ Extra Shot, Syrup", or null when there are no add-ons.
+  String? get addOnLabel =>
+      addOns.isEmpty ? null : '+ ${addOns.map((a) => a.name).join(', ')}';
 }

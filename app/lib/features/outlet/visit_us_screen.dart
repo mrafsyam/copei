@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../../core/outlet_info.dart';
 import '../../l10n/gen/app_localizations.dart';
@@ -10,8 +11,9 @@ class VisitUsScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
     return Scaffold(
-      appBar: AppBar(title: Text(AppLocalizations.of(context)!.visitUsTitle)),
+      appBar: AppBar(title: Text(l10n.visitUsTitle)),
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
@@ -49,9 +51,15 @@ class VisitUsScreen extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 20),
-          _InfoRow(icon: Icons.location_on, label: OutletInfo.address),
-          _InfoRow(icon: Icons.access_time, label: OutletInfo.hoursDisplay),
-          _InfoRow(icon: Icons.phone, label: OutletInfo.phone),
+          _InfoRow(icon: Icons.access_time, label: l10n.outletHours),
+          _InfoRow(
+            icon: Icons.chat,
+            label: l10n.visitUsWhatsApp(OutletInfo.phoneDisplay),
+            onTap: () => launchUrl(
+              Uri.parse('https://wa.me/${OutletInfo.whatsAppNumber}'),
+              mode: LaunchMode.externalApplication,
+            ),
+          ),
         ],
       ),
     );
@@ -59,14 +67,15 @@ class VisitUsScreen extends StatelessWidget {
 }
 
 class _InfoRow extends StatelessWidget {
-  const _InfoRow({required this.icon, required this.label});
+  const _InfoRow({required this.icon, required this.label, this.onTap});
 
   final IconData icon;
   final String label;
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
-    return Container(
+    final row = Container(
       margin: const EdgeInsets.only(bottom: 12),
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
@@ -94,6 +103,15 @@ class _InfoRow extends StatelessWidget {
             ),
           ),
         ],
+      ),
+    );
+    if (onTap == null) return row;
+    return Semantics(
+      button: true,
+      child: InkWell(
+        borderRadius: BorderRadius.circular(16),
+        onTap: onTap,
+        child: row,
       ),
     );
   }

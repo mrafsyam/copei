@@ -86,9 +86,7 @@ class _CartLineTile extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context)!;
-    final addOnLabel = line.addOns.isEmpty
-        ? null
-        : '+ ${line.addOns.map((a) => a.name).join(', ')}';
+    final addOnLabel = line.addOnLabel;
     return Container(
       margin: const EdgeInsets.only(bottom: 12),
       padding: const EdgeInsets.all(12),
@@ -107,7 +105,7 @@ class _CartLineTile extends ConsumerWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  '${line.name} (${line.variant})',
+                  line.title,
                   style: Theme.of(context).textTheme.titleMedium,
                 ),
                 if (addOnLabel != null) ...[

@@ -46,7 +46,7 @@ void main() {
       UncontrolledProviderScope(container: container, child: _localizedApp),
     );
 
-    expect(find.text('Iced Latte (iced)'), findsOneWidget);
+    expect(find.text('Iced Latte (Iced)'), findsOneWidget);
     expect(find.textContaining('19.80'), findsWidgets);
     expect(find.text('Checkout'), findsOneWidget);
   });
