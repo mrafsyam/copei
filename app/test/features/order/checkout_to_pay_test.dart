@@ -114,4 +114,30 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Please pick a pickup time.'), findsOneWidget);
   });
+
+  testWidgets('tapping Schedule for later opens the time picker, even when already selected', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(412 * 3, 915 * 3);
+    tester.view.devicePixelRatio = 3;
+    addTearDown(tester.view.reset);
+    final container = _containerWithLatte();
+    addTearDown(container.dispose);
+
+    // 5:40 AM: closed, so "Schedule for later" starts selected.
+    await tester.pumpWidget(_app(container, DateTime(2026, 12, 5, 5, 40)));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Schedule for later'));
+    await tester.pumpAndSettle();
+    expect(find.byType(TimePickerDialog), findsOneWidget);
+
+    await tester.tap(find.text('OK'));
+    await tester.pumpAndSettle();
+    expect(find.text('Pickup at 5:00 PM'), findsOneWidget);
+
+    // Tapping again lets them change it.
+    await tester.tap(find.text('Pickup at 5:00 PM'));
+    await tester.pumpAndSettle();
+    expect(find.byType(TimePickerDialog), findsOneWidget);
+  });
 }
