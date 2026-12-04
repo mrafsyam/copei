@@ -1,223 +1,174 @@
 {
   "@@locale": "en",
-
   "appTitle": "Copei Coffee",
-  "@appTitle": {"description": "App name, shown in the app bar and browser tab."},
-
-  "commonCancel": "Cancel",
-  "commonNice": "Nice!",
+  "@appTitle": {
+    "description": "App name, shown in the app bar and browser tab."
+  },
   "commonName": "Name",
-  "commonEmail": "Email",
   "commonTotal": "Total",
-  "commonNotSet": "Not set",
-
   "tooltipVisitUs": "Visit Us",
-  "tooltipNotifications": "Notifications",
-  "tooltipOrderHistory": "Order History",
   "tooltipCart": "Cart",
-  "tooltipSignIn": "Sign In",
-  "tooltipProfile": "Profile",
-
-  "joinClubTitle": "Join the Copei Coffee Club",
-  "joinClubBody": "Sign up for a free Buy 1 Free 1 welcome voucher and start earning stamps on every order.",
-  "notNow": "Not now",
-  "signUp": "Sign up",
-
   "greetingMorning": "Good morning",
   "greetingAfternoon": "Good afternoon",
   "greetingEvening": "Good evening",
-  "homeGreetingMember": "{greeting}!",
-  "@homeGreetingMember": {"placeholders": {"greeting": {"type": "String"}}},
   "homeGreetingGuest": "{greeting}, friend!",
-  "@homeGreetingGuest": {"placeholders": {"greeting": {"type": "String"}}},
+  "@homeGreetingGuest": {
+    "placeholders": {
+      "greeting": {
+        "type": "String"
+      }
+    }
+  },
   "heroSubtitle": "Freshly brewed, always on time ☕",
-
   "menuEmptyTitle": "No items on the menu yet",
   "menuEmptySubtitle": "Check back soon — we're brewing something up.",
   "menuCategoryAll": "All",
-  "menuStaleBannerWithDate": "Couldn't reach the server — showing the menu saved on {date}.",
-  "@menuStaleBannerWithDate": {"placeholders": {"date": {"type": "String"}}},
-  "menuStaleBannerNoDate": "Couldn't reach the server — showing a saved copy of the menu.",
-  "menuLoadError": "Could not load the menu: {error}",
-  "@menuLoadError": {"placeholders": {"error": {"type": "String"}}},
-  "menuDummyBanner": "Showing a sample menu (demo data) — connect a live backend to see real prices and availability.",
-
   "itemTemperature": "Temperature",
   "itemVariantIced": "Iced · {price}",
-  "@itemVariantIced": {"placeholders": {"price": {"type": "String"}}},
+  "@itemVariantIced": {
+    "placeholders": {
+      "price": {
+        "type": "String"
+      }
+    }
+  },
   "itemVariantHot": "Hot · {price}",
-  "@itemVariantHot": {"placeholders": {"price": {"type": "String"}}},
+  "@itemVariantHot": {
+    "placeholders": {
+      "price": {
+        "type": "String"
+      }
+    }
+  },
   "itemAddOns": "Add-ons",
   "itemQuantity": "Quantity",
   "itemAddToCart": "Add to cart — {price}",
-  "@itemAddToCart": {"placeholders": {"price": {"type": "String"}}},
+  "@itemAddToCart": {
+    "placeholders": {
+      "price": {
+        "type": "String"
+      }
+    }
+  },
   "itemAddedSnackbar": "Added {name} to cart",
-  "@itemAddedSnackbar": {"placeholders": {"name": {"type": "String"}}},
-
+  "@itemAddedSnackbar": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "cartTitle": "Your Cart",
   "cartEmptyTitle": "Your cart is empty.",
   "cartEmptySubtitle": "Add something delicious from the menu to get started.",
   "cartSubtotal": "Subtotal",
   "cartCheckout": "Checkout",
-
   "checkoutTitle": "Checkout",
   "checkoutYourDetails": "Your details",
-  "checkoutSignedIn": "Signed in",
-  "checkoutNudgeText": "Sign in to earn stamp points on this order",
-  "checkoutSignInButton": "Sign in",
   "checkoutPhoneLabel": "Phone number",
   "checkoutPhoneHint": "+60123456789",
-  "checkoutMemberFallback": "Member",
-  "checkoutMemberNote": "You'll earn Copei Stamp points on this order.",
   "checkoutPickupTime": "Pickup time",
   "checkoutAsap": "ASAP",
   "checkoutScheduleForLater": "Schedule for later",
   "checkoutPickupAt": "Pickup at {time}",
-  "@checkoutPickupAt": {"placeholders": {"time": {"type": "String"}}},
+  "@checkoutPickupAt": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
   "checkoutOutletHours": "Outlet hours: {hours}",
-  "@checkoutOutletHours": {"placeholders": {"hours": {"type": "String"}}},
-  "checkoutApplyVoucher": "Apply a voucher",
-  "checkoutVoucherNone": "None",
-  "checkoutVoucherItem": "{name} ({code})",
-  "@checkoutVoucherItem": {"placeholders": {"name": {"type": "String"}, "code": {"type": "String"}}},
+  "@checkoutOutletHours": {
+    "placeholders": {
+      "hours": {
+        "type": "String"
+      }
+    }
+  },
   "checkoutOrderSummary": "Order summary",
-  "checkoutLineItem": "{qty}× {name} ({variant})",
-  "@checkoutLineItem": {"placeholders": {"qty": {"type": "int"}, "name": {"type": "String"}, "variant": {"type": "String"}}},
-  "checkoutVoucherDiscount": "Voucher discount",
-  "checkoutDiscountNote": "Final discount is confirmed by the server when you place the order.",
   "checkoutPlaceOrder": "Place order",
   "checkoutErrorEmptyCart": "Your cart is empty.",
   "checkoutErrorGuestDetails": "Please enter your name and phone number.",
   "checkoutErrorOutletHours": "Please pick a time within outlet hours ({hours}).",
-  "@checkoutErrorOutletHours": {"placeholders": {"hours": {"type": "String"}}},
-  "checkoutErrorGeneric": "Could not place order: {error}",
-  "@checkoutErrorGeneric": {"placeholders": {"error": {"type": "String"}}},
-
-  "orderStatusTitle": "Order {orderId}",
-  "@orderStatusTitle": {"placeholders": {"orderId": {"type": "String"}}},
-  "orderLoadError": "Could not load this order: {error}",
-  "@orderLoadError": {"placeholders": {"error": {"type": "String"}}},
-  "orderPaymentPending": "Payment pending — this order is not confirmed yet.",
-  "orderPickup": "Pickup",
-  "orderItems": "Items",
-  "orderPaymentLabel": "Payment: ",
-  "orderPayNow": "Pay now",
-
-  "orderHistoryTitle": "Order History",
-  "orderHistoryLoadError": "Could not load orders: {error}",
-  "@orderHistoryLoadError": {"placeholders": {"error": {"type": "String"}}},
-  "orderHistoryEmptyTitle": "You haven't placed any orders yet.",
-  "orderHistoryEmptySubtitle": "Your past orders will show up here for easy reordering.",
-  "orderHistoryItemsCount": "{count, plural, one{1 item} other{{count} items}} — {total}",
-  "@orderHistoryItemsCount": {"placeholders": {"count": {"type": "int"}, "total": {"type": "String"}}},
-  "orderHistoryReorder": "Reorder",
-
-  "statusReceived": "Received",
-  "statusPreparing": "Preparing",
-  "statusReady": "Ready",
-  "statusCompleted": "Completed",
-  "statusUnknown": "Unknown",
-  "statusPaid": "Paid",
-  "statusRefunded": "Refunded",
-  "statusPending": "Pending",
-
-  "signInTitle": "Sign in",
-  "signInChooserSubtitle": "Sign in to earn Copei Stamp points on every order and unlock a free welcome voucher.",
-  "continueWithPhone": "Continue with phone",
-  "continueWithEmail": "Continue with email",
-
-  "phoneSignInTitle": "Sign in with phone",
-  "phoneNumberLabel": "Phone number",
-  "phoneNumberHint": "+60123456789",
-  "sendCode": "Send code",
-  "enterCodeSentTo": "Enter the code sent to {phone}",
-  "@enterCodeSentTo": {"placeholders": {"phone": {"type": "String"}}},
-  "codeLabel": "6-digit code",
-  "verify": "Verify",
-  "useDifferentNumber": "Use a different number",
-  "welcomeVoucherTitle": "Welcome to Copei Coffee Club!",
-  "welcomeVoucherBody": "You've received a Buy 1 Free 1 voucher, valid until {date}.",
-  "@welcomeVoucherBody": {"placeholders": {"date": {"type": "String"}}},
-  "otpWaitError": "Please wait {wait} before requesting another code.",
-  "@otpWaitError": {"placeholders": {"wait": {"type": "String"}}},
-
-  "emailSignInTab": "Sign In",
-  "emailSignUpTab": "Sign Up",
-  "passwordLabel": "Password",
-  "forgotPassword": "Forgot password?",
-  "phoneOptionalLabel": "Phone (optional)",
-  "resetPasswordTitle": "Reset password",
-  "sendResetLink": "Send reset link",
-  "resetEmailSentSnackbar": "Password reset email sent, if that account exists.",
-
-  "profileTitle": "Profile",
-  "signOutTooltip": "Sign out",
-  "notSignedIn": "Not signed in.",
-  "profileLoadError": "Could not load profile: {error}",
-  "@profileLoadError": {"placeholders": {"error": {"type": "String"}}},
-  "copeiCoffeeClub": "Copei Coffee Club",
-  "stampsVouchersRewards": "{count} stamps · vouchers · rewards",
-  "@stampsVouchersRewards": {"placeholders": {"count": {"type": "int"}}},
-  "profileFieldPhone": "Phone",
-  "profileFieldDob": "Date of birth",
-  "profileFieldPreferredOutlet": "Preferred outlet",
-  "profileFieldStampBalance": "Stamp balance",
-  "profileStampBalanceValue": "{count, plural, one{1 stamp} other{{count} stamps}}",
-  "@profileStampBalanceValue": {"placeholders": {"count": {"type": "int"}}},
-  "savedPaymentMethods": "Saved payment methods",
-  "savedPaymentMethodsNote": "You'll choose a payment method (card, FPX, e-wallet) on HitPay's checkout page each time — cards aren't saved for reuse yet.",
-  "languageLabel": "Language",
-
-  "signInToSeeMembership": "Sign in to see your membership.",
-  "showAtCounter": "Show this at the counter",
-  "redeemRewards": "Redeem rewards",
-  "history": "History",
-  "activeVouchers": "Active vouchers",
-  "vouchersLoadError": "Could not load vouchers: {error}",
-  "@vouchersLoadError": {"placeholders": {"error": {"type": "String"}}},
-  "noActiveVouchers": "No active vouchers right now.",
-  "voucherCodeValidUntil": "Code {code} — valid until {date}",
-  "@voucherCodeValidUntil": {"placeholders": {"code": {"type": "String"}, "date": {"type": "String"}}},
-
-  "rewardsTitle": "Redeem Rewards",
-  "rewardsLoadError": "Could not load rewards: {error}",
-  "@rewardsLoadError": {"placeholders": {"error": {"type": "String"}}},
-  "rewardsEmptyTitle": "No rewards available right now.",
-  "rewardsEmptySubtitle": "Keep collecting stamps — new treats are on the way.",
-  "stampsCount": "{count, plural, one{1 stamp} other{{count} stamps}}",
-  "@stampsCount": {"placeholders": {"count": {"type": "int"}}},
-  "redeem": "Redeem",
-  "rewardRedeemedTitle": "Reward redeemed!",
-  "rewardRedeemedBody": "Voucher code: {code}\nIt's ready to apply at checkout.",
-  "@rewardRedeemedBody": {"placeholders": {"code": {"type": "String"}}},
-
-  "stampHistoryTitle": "Stamp History",
-  "stampHistoryLoadError": "Could not load history: {error}",
-  "@stampHistoryLoadError": {"placeholders": {"error": {"type": "String"}}},
-  "stampHistoryEmptyTitle": "No stamp activity yet.",
-  "stampHistoryEmptySubtitle": "Every order earns you stamps — start collecting!",
-  "stampsEarned": "Stamps earned",
-  "stampsRedeemed": "Stamps redeemed",
-
-  "stampBalanceLabel": "STAMP BALANCE",
-  "firstStampCta": "Order your first stamp toward a treat!",
-  "stampsToMilestone": "{count, plural, one{1 stamp} other{{count} stamps}} to your next milestone treat",
-  "@stampsToMilestone": {"placeholders": {"count": {"type": "int"}}},
-
-  "notificationsTitle": "Notifications",
-  "showingSampleNotifications": "Showing sample notifications (demo data)",
-  "yourNotifications": "Your notifications",
-  "showMine": "Show mine",
-  "showSample": "Show sample",
-  "signInForRealNotifications": "Sign in to see your real notifications. This is sample data so you can see what the notification center looks like.",
-  "notificationsLoadError": "Could not load your notifications: {error}",
-  "@notificationsLoadError": {"placeholders": {"error": {"type": "String"}}},
-  "noNotificationsYet": "No notifications yet.",
-
+  "@checkoutErrorOutletHours": {
+    "placeholders": {
+      "hours": {
+        "type": "String"
+      }
+    }
+  },
   "visitUsTitle": "Visit Us",
-
   "a11yIncreaseQuantity": "Increase quantity",
   "a11yDecreaseQuantity": "Decrease quantity",
   "a11yBack": "Back",
-  "a11yMembershipQrCode": "Your Copei Coffee Club membership QR code"
+  "menuPriceFrom": "from {price}",
+  "@menuPriceFrom": {
+    "placeholders": {
+      "price": {
+        "type": "String"
+      }
+    }
+  },
+  "itemFlavour": "Flavour",
+  "itemFlavourOriginal": "Original",
+  "itemOnlyIced": "Iced only",
+  "itemOnlyHot": "Hot only",
+  "outletHours": "Daily, 5:00 PM – 2:00 AM",
+  "visitUsWhatsApp": "WhatsApp {phone}",
+  "@visitUsWhatsApp": {
+    "placeholders": {
+      "phone": {
+        "type": "String"
+      }
+    }
+  },
+  "tooltipSwitchLanguage": "Switch language",
+  "homePendingOrder": "Your order ({total}) is waiting. Tap to pay or send it.",
+  "@homePendingOrder": {
+    "placeholders": {
+      "total": {
+        "type": "String"
+      }
+    }
+  },
+  "checkoutClosedNow": "We're closed right now. Pick a pickup time from 5 PM.",
+  "checkoutChangeTime": "Change time",
+  "checkoutPayNext": "You'll pay by DuitNow QR on the next screen.",
+  "checkoutErrorPickTime": "Please pick a pickup time.",
+  "payTitle": "Pay & send order",
+  "payNoOrder": "There's no order waiting. Pick something from the menu first.",
+  "payBackToMenu": "Back to menu",
+  "payNotSentWarning": "Your order is NOT sent until you press Send in WhatsApp. You can pay before or after.",
+  "paySendOnWhatsApp": "Send order on WhatsApp",
+  "payAttachReceiptHint": "Already paid? Attach your receipt screenshot in the same chat.",
+  "payAmountLabel": "Pay this amount",
+  "payCopyAmount": "Copy amount",
+  "payAmountCopied": "Amount copied. Paste it in your banking app.",
+  "payQrSemantic": "Copei Coffee DuitNow QR code",
+  "paySaveQr": "Save QR",
+  "payQrSaved": "QR saved. Open your banking app and scan it from your gallery.",
+  "payQrScreenshot": "Take a screenshot of the QR, then scan it from your gallery.",
+  "paySamePhoneHint": "Ordering on this phone? Save the QR or take a screenshot, then in your banking or e-wallet app tap Scan QR and choose the photo from your gallery. Type the amount above.",
+  "payOrderFor": "{name} · {phone}",
+  "@payOrderFor": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "phone": {
+        "type": "String"
+      }
+    }
+  },
+  "payPickup": "Pickup: {time}",
+  "@payPickup": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "payConfirmNote": "Copei will check your payment and confirm on WhatsApp before making your order.",
+  "payStartNewOrder": "Done? Start a new order"
 }

@@ -67,18 +67,27 @@ void main() {
       expect(updated.quantity, 4);
     });
 
-    test('toOrderLineJson shape', () {
-      final l = line(
-        addOns: const [CartAddOn(name: 'Syrup', price: 2)],
-        quantity: 2,
+    test('title shows temperature, and flavour when there is one', () {
+      expect(line().title, contains('(Iced)'));
+      final flavoured = CartLine(
+        lineId: 'l1',
+        itemId: 'latte',
+        name: 'Latte',
+        variant: 'hot',
+        flavour: 'Hazelnut',
+        unitPrice: 10,
+        addOns: const [],
+        quantity: 1,
       );
-      final json = l.toOrderLineJson();
-      expect(json['itemId'], 'item1');
-      expect(json['variant'], 'iced');
-      expect(json['quantity'], 2);
-      expect(json['addOns'], [
-        {'name': 'Syrup', 'price': 2},
-      ]);
+      expect(flavoured.title, 'Latte (Hot, Hazelnut)');
+    });
+
+    test('addOnLabel lists add-ons, or is null without any', () {
+      expect(line().addOnLabel, isNull);
+      final l = line(
+        addOns: const [CartAddOn(name: 'Extra Shot', price: 3), CartAddOn(name: 'Syrup', price: 2)],
+      );
+      expect(l.addOnLabel, '+ Extra Shot, Syrup');
     });
   });
 }

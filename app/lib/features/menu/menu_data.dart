@@ -1,16 +1,12 @@
 import 'menu_models.dart';
 
-/// Bundled sample menu — real items/descriptions/prices transcribed from
-/// the physical menu board (`assets/menu/copei_menu.jpg`), for the 23
-/// items that also have real cropped photos (see `copei_icons.dart`'s
-/// `itemPhotoAsset`). Used as a last-resort fallback so the app has
-/// something real-looking to show before a live backend is deployed
-/// (`setup-instructions/03`+`04`) — see `menuProvider`, which only reaches
-/// for this after both a live fetch and the local cache have failed.
-/// Always shown behind a clearly-labeled "sample menu" banner (see
-/// `_StaleMenuBanner`/`menuDummyBanner` in menu_screen.dart) so it's never
-/// mistaken for live prices/availability.
-List<MenuItem> buildDummyMenu() => const [
+/// The full Copei menu, transcribed from the physical menu board
+/// (`assets/menu/copei_menu.jpg`). There is no backend: to change an item
+/// or a price, edit this file and redeploy.
+///
+/// Flavour prices replace the base price, as on the board (e.g. Latte is
+/// RM10 iced, a Hazelnut Latte RM11 iced).
+const List<MenuItem> copeiMenu = [
   MenuItem(
     itemId: 'latte',
     category: 'Latte',
@@ -19,6 +15,15 @@ List<MenuItem> buildDummyMenu() => const [
     priceIced: 10,
     priceHot: 9,
     badge: 'Best Seller',
+    flavours: [
+      Flavour(name: 'Butterscotch', priceIced: 11, priceHot: 10),
+      Flavour(name: 'Salted Caramel', priceIced: 11, priceHot: 10),
+      Flavour(name: 'Coconut', priceIced: 11, priceHot: 10),
+      Flavour(name: 'Hazelnut', priceIced: 11, priceHot: 10),
+      Flavour(name: 'Roasted Almond', priceIced: 11, priceHot: 10),
+      Flavour(name: 'Vanilla', priceIced: 11, priceHot: 10),
+      Flavour(name: 'Akasia Honey', priceIced: 12, priceHot: 11),
+    ],
   ),
   MenuItem(
     itemId: 'latte-gula-anau',
@@ -45,6 +50,12 @@ List<MenuItem> buildDummyMenu() => const [
     priceIced: 10,
     priceHot: 9,
     badge: 'Best Seller',
+    flavours: [
+      Flavour(name: 'Salted Caramel', priceIced: 12, priceHot: 11),
+      Flavour(name: 'Coconut', priceIced: 12, priceHot: 11),
+      Flavour(name: 'Peach', priceIced: 12, priceHot: 11),
+      Flavour(name: 'Vanilla', priceIced: 12, priceHot: 11),
+    ],
   ),
   MenuItem(
     itemId: 'matcha-blueberry',
@@ -106,6 +117,11 @@ List<MenuItem> buildDummyMenu() => const [
     priceIced: 10,
     priceHot: 9,
     badge: 'Best Seller',
+    flavours: [
+      Flavour(name: 'Coconut', priceIced: 11, priceHot: 10),
+      Flavour(name: 'Hazelnut', priceIced: 11, priceHot: 10),
+      Flavour(name: 'Vanilla', priceIced: 11, priceHot: 10),
+    ],
   ),
   MenuItem(
     itemId: 'black-forest',
@@ -132,6 +148,12 @@ List<MenuItem> buildDummyMenu() => const [
     priceIced: 8,
     priceHot: 7,
     badge: 'Best Seller',
+    flavours: [
+      Flavour(name: 'Black', priceIced: 9, priceHot: 8),
+      Flavour(name: 'Salted Karamella', priceIced: 9, priceHot: 8),
+      Flavour(name: 'Nut After', priceIced: 9, priceHot: 8),
+      Flavour(name: 'Mocha', priceIced: 9, priceHot: 8),
+    ],
   ),
   MenuItem(
     itemId: 'spanish-latte',
@@ -140,6 +162,12 @@ List<MenuItem> buildDummyMenu() => const [
     description: 'Coffee, condensed milk & full cream milk',
     priceIced: 11,
     badge: 'Recommended',
+    flavours: [
+      Flavour(name: 'Salted Karamella', priceIced: 12),
+      Flavour(name: 'Nut After', priceIced: 12),
+      Flavour(name: 'Coconut', priceIced: 12),
+      Flavour(name: 'Roasted Almond', priceIced: 12),
+    ],
   ),
   MenuItem(
     itemId: 'iced-peach-tea',
@@ -148,6 +176,7 @@ List<MenuItem> buildDummyMenu() => const [
     description: 'Black tea & peach',
     priceIced: 7,
     badge: 'Best Seller',
+    allowsAddOns: false,
   ),
   MenuItem(
     itemId: 'iced-grenadine-tea',
@@ -156,6 +185,7 @@ List<MenuItem> buildDummyMenu() => const [
     description: 'Black tea & pomegranate',
     priceIced: 7,
     badge: 'Recommended',
+    allowsAddOns: false,
   ),
   MenuItem(
     itemId: 'iced-yuzu-tea',
@@ -163,6 +193,7 @@ List<MenuItem> buildDummyMenu() => const [
     name: 'Iced Yuzu Tea',
     description: 'Black tea & Japanese citrus',
     priceIced: 7,
+    allowsAddOns: false,
   ),
   MenuItem(
     itemId: 'iced-jasmine-tea',
@@ -170,6 +201,7 @@ List<MenuItem> buildDummyMenu() => const [
     name: 'Iced Jasmine Tea',
     description: 'Black tea & jasmine',
     priceIced: 7,
+    allowsAddOns: false,
   ),
   MenuItem(
     itemId: 'blue-curacao',
@@ -177,6 +209,7 @@ List<MenuItem> buildDummyMenu() => const [
     name: 'Blue Curacao',
     description: 'Soda & lemon syrup',
     priceIced: 7,
+    allowsAddOns: false,
   ),
   MenuItem(
     itemId: 'grenadine-soda',
@@ -184,6 +217,7 @@ List<MenuItem> buildDummyMenu() => const [
     name: 'Grenadine Soda',
     description: 'Soda & pomegranate',
     priceIced: 7,
+    allowsAddOns: false,
   ),
   MenuItem(
     itemId: 'yuzu-soda',
@@ -191,5 +225,6 @@ List<MenuItem> buildDummyMenu() => const [
     name: 'Yuzu Soda',
     description: 'Soda & Japanese citrus',
     priceIced: 7,
+    allowsAddOns: false,
   ),
 ];

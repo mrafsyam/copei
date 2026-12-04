@@ -20,6 +20,7 @@ class ItemDetailScreen extends ConsumerStatefulWidget {
 
 class _ItemDetailScreenState extends ConsumerState<ItemDetailScreen> {
   late String _variant;
+  Flavour? _flavour; // null = Original
   final Set<String> _selectedAddOnNames = {};
   int _quantity = 1;
 
@@ -29,11 +30,22 @@ class _ItemDetailScreenState extends ConsumerState<ItemDetailScreen> {
     _variant = widget.item.priceIced != null ? 'iced' : 'hot';
   }
 
-  double get _unitPrice =>
-      _variant == 'iced' ? widget.item.priceIced! : widget.item.priceHot!;
+  double get _unitPrice => widget.item.priceFor(_variant, flavour: _flavour)!;
 
-  List<CartAddOn> get _selectedAddOns =>
-      addOnCatalog.where((a) => _selectedAddOnNames.contains(a.name)).toList();
+  void _selectFlavour(Flavour? flavour) {
+    setState(() {
+      _flavour = flavour;
+      // Some flavours are iced-only (e.g. Spanish Latte's). Switch
+      // temperature rather than leave an unavailable one selected.
+      if (!widget.item.hasVariant(_variant, flavour: flavour)) {
+        _variant = _variant == 'iced' ? 'hot' : 'iced';
+      }
+    });
+  }
+
+  List<CartAddOn> get _selectedAddOns => !widget.item.allowsAddOns
+      ? const []
+      : addOnCatalog.where((a) => _selectedAddOnNames.contains(a.name)).toList();
 
   double get _totalPrice =>
       (_unitPrice + _selectedAddOns.fold(0.0, (s, a) => s + a.price)) *
@@ -42,8 +54,12 @@ class _ItemDetailScreenState extends ConsumerState<ItemDetailScreen> {
   @override
   Widget build(BuildContext context) {
     final item = widget.item;
-    final hasBothVariants = item.priceIced != null && item.priceHot != null;
     final l10n = AppLocalizations.of(context)!;
+    final hasBothVariants =
+        item.hasVariant('iced', flavour: _flavour) && item.hasVariant('hot', flavour: _flavour);
+    final onlyVariantLabel = item.hasVariant('iced', flavour: _flavour)
+        ? l10n.itemOnlyIced
+        : l10n.itemOnlyHot;
 
     return Scaffold(
       body: Column(
@@ -62,6 +78,15 @@ class _ItemDetailScreenState extends ConsumerState<ItemDetailScreen> {
                   ),
                   const SizedBox(height: 20),
                 ],
+                if (!hasBothVariants) ...[
+                  Text(
+                    onlyVariantLabel,
+                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                      color: AppColors.inkSoft,
+                    ),
+                  ),
+                  const SizedBox(height: 20),
+                ],
                 if (hasBothVariants) ...[
                   Text(l10n.itemTemperature, style: Theme.of(context).textTheme.titleMedium),
                   const SizedBox(height: 10),
@@ -70,12 +95,16 @@ class _ItemDetailScreenState extends ConsumerState<ItemDetailScreen> {
                       ButtonSegment(
                         value: 'iced',
                         icon: const Icon(Icons.ac_unit, size: 16),
-                        label: Text(l10n.itemVariantIced(formatMyr(item.priceIced!))),
+                        label: Text(l10n.itemVariantIced(
+                          formatMyr(item.priceFor('iced', flavour: _flavour)!),
+                        )),
                       ),
                       ButtonSegment(
                         value: 'hot',
                         icon: const Icon(Icons.local_fire_department, size: 16),
-                        label: Text(l10n.itemVariantHot(formatMyr(item.priceHot!))),
+                        label: Text(l10n.itemVariantHot(
+                          formatMyr(item.priceFor('hot', flavour: _flavour)!),
+                        )),
                       ),
                     ],
                     selected: {_variant},
@@ -84,6 +113,32 @@ class _ItemDetailScreenState extends ConsumerState<ItemDetailScreen> {
                   ),
                   const SizedBox(height: 24),
                 ],
+                if (item.flavours.isNotEmpty) ...[
+                  Text(l10n.itemFlavour, style: Theme.of(context).textTheme.titleMedium),
+                  const SizedBox(height: 10),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: [
+                      _FlavourChip(
+                        label: l10n.itemFlavourOriginal,
+                        price: item.priceFor(_variant) ?? item.startingPrice!,
+                        selected: _flavour == null,
+                        onTap: () => _selectFlavour(null),
+                      ),
+                      for (final flavour in item.flavours)
+                        _FlavourChip(
+                          label: flavour.name,
+                          price: flavour.priceFor(_variant) ??
+                              (flavour.priceIced ?? flavour.priceHot)!,
+                          selected: _flavour == flavour,
+                          onTap: () => _selectFlavour(flavour),
+                        ),
+                    ],
+                  ),
+                  const SizedBox(height: 24),
+                ],
+                if (item.allowsAddOns) ...[
                 Text(l10n.itemAddOns, style: Theme.of(context).textTheme.titleMedium),
                 const SizedBox(height: 10),
                 for (final addOn in addOnCatalog) _AddOnTile(
@@ -98,6 +153,7 @@ class _ItemDetailScreenState extends ConsumerState<ItemDetailScreen> {
                   }),
                 ),
                 const SizedBox(height: 24),
+                ],
                 Row(
                   children: [
                     Text(l10n.itemQuantity, style: Theme.of(context).textTheme.titleMedium),
@@ -136,6 +192,7 @@ class _ItemDetailScreenState extends ConsumerState<ItemDetailScreen> {
         itemId: widget.item.itemId,
         name: widget.item.name,
         variant: _variant,
+        flavour: _flavour?.name,
         unitPrice: _unitPrice,
         addOns: _selectedAddOns,
         quantity: _quantity,
@@ -260,6 +317,9 @@ class _AddOnTile extends StatelessWidget {
         button: true,
         toggled: selected,
         excludeSemantics: true,
+        // excludeSemantics drops the InkWell's own tap action, so give
+        // screen readers (and browser accessibility clicks) one here.
+        onTap: () => onChanged(!selected),
         label: '${addOn.name}, +${formatMyr(addOn.price)}',
         child: Material(
           color: selected ? AppColors.amberPale : Colors.white,
@@ -342,6 +402,30 @@ class _QuantityStepper extends StatelessWidget {
           ),
         ],
       ),
+    );
+  }
+}
+
+class _FlavourChip extends StatelessWidget {
+  const _FlavourChip({
+    required this.label,
+    required this.price,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final String label;
+  final double price;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return ChoiceChip(
+      label: Text('$label · ${formatMyr(price)}'),
+      selected: selected,
+      showCheckmark: false,
+      onSelected: (_) => onTap(),
     );
   }
 }

@@ -1,86 +1,40 @@
-import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 
 import 'core/locale_provider.dart';
-import 'features/admin/admin_gate_screen.dart';
-import 'features/auth/auth_providers.dart';
-import 'features/auth/profile_screen.dart';
-import 'features/auth/sign_in_chooser_screen.dart';
+import 'core/currency.dart';
 import 'features/cart/cart_providers.dart';
 import 'features/cart/cart_screen.dart';
 import 'features/menu/menu_screen.dart';
-import 'features/notifications/notification_center_screen.dart';
-import 'features/notifications/push_registration.dart';
-import 'features/order/order_history_screen.dart';
-import 'features/order/order_status_screen.dart';
+import 'features/order/pay_screen.dart';
+import 'features/order/pending_order.dart';
 import 'features/outlet/visit_us_screen.dart';
-import 'firebase_options.dart';
 import 'l10n/gen/app_localizations.dart';
 import 'theme/app_colors.dart';
 import 'theme/app_theme.dart';
 import 'theme/illustrations.dart';
 
-const _seenLaunchPromptKey = 'seen_launch_prompt';
-
 final _router = GoRouter(
   routes: [
     GoRoute(path: '/', builder: (context, state) => const HomeShell()),
-    // A real, bookmarkable URL — this is the guest "shareable tracking
-    // link" from requirements.md §3.6. Also doubles as the order
-    // confirmation screen right after checkout.
-    GoRoute(
-      path: '/order/:orderId',
-      builder: (context, state) =>
-          OrderStatusScreen(orderId: state.pathParameters['orderId']!),
-    ),
-    // Phase 7 admin panel. AdminGateScreen itself decides between login,
-    // "not authorized", or the dashboard — see its doc comment.
-    GoRoute(path: '/admin', builder: (context, state) => const AdminGateScreen()),
+    // Its own URL, so a browser reload while the customer is in their
+    // banking app lands back on the Pay screen.
+    GoRoute(path: '/pay', builder: (context, state) => const PayScreen()),
   ],
 );
 
-Future<void> main() async {
-  WidgetsFlutterBinding.ensureInitialized();
-  // Deliberately non-fatal AND time-bounded: ordering as a guest must keep
-  // working even when Firebase isn't configured yet (placeholder values in
-  // firebase_options.dart, pending setup-instructions/02) or is
-  // unreachable. A plain try/catch isn't enough on its own — on Flutter
-  // Web, firebase_core fetches the Firebase JS SDK from Google's CDN via a
-  // dynamic import, and when that fetch fails outright (no network, CDN
-  // unreachable), the returned Future never resolves *or* rejects; it just
-  // hangs, so `await` alone would block runApp() forever with no
-  // exception to catch. The explicit timeout forces us to give up and
-  // continue regardless. Firebase-dependent features (sign-in, profile,
-  // push) degrade to "signed out" on their own when Firebase isn't
-  // available; see authStateChangesProvider.
-  try {
-    await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform)
-        .timeout(const Duration(seconds: 8));
-  } catch (error, stackTrace) {
-    debugPrint('Firebase.initializeApp failed (expected until Step 2 of '
-        'setup-instructions/ is done): $error\n$stackTrace');
-  }
+void main() {
   runApp(
     ProviderScope(
-      // Riverpod 3's default is to silently retry a failed
-      // Future/StreamProvider with exponential backoff rather than
-      // surfacing the error — from the user's perspective that's
-      // indistinguishable from a stuck spinner (confirmed by instrumenting
-      // menuProvider: it was failing and retrying every few seconds while
-      // the UI just kept showing a loading state). For an ordering app,
-      // an immediate, visible error beats a silent retry loop, so retries
-      // are disabled app-wide; screens show their `.when(error: ...)`
-      // branch on the first failure instead.
+      // Riverpod 3 retries failed providers silently by default; show
+      // errors straight away instead.
       retry: (retryCount, error) => null,
       child: const CopeiCoffeeApp(),
     ),
   );
 }
-
 class CopeiCoffeeApp extends ConsumerWidget {
   const CopeiCoffeeApp({super.key});
 
@@ -103,114 +57,17 @@ class CopeiCoffeeApp extends ConsumerWidget {
   }
 }
 
-/// Home screen: the menu (Phase 3), with sign-in/profile access and a
-/// one-time "join the club" prompt for signed-out users in the app bar,
-/// per requirements.md's "nudge, don't gate" login policy (Phase 2).
-class HomeShell extends ConsumerStatefulWidget {
+/// Home screen: the menu, with Visit Us, language and cart in the app bar,
+/// and a banner back to the Pay screen while an order is waiting there.
+class HomeShell extends ConsumerWidget {
   const HomeShell({super.key});
 
   @override
-  ConsumerState<HomeShell> createState() => _HomeShellState();
-}
-
-class _HomeShellState extends ConsumerState<HomeShell> {
-  @override
-  void initState() {
-    super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) => _maybeShowLaunchPrompt());
-  }
-
-  Future<void> _maybeShowLaunchPrompt() async {
-    if (ref.read(authStateChangesProvider).value != null) return;
-    final prefs = await SharedPreferences.getInstance();
-    if (prefs.getBool(_seenLaunchPromptKey) ?? false) return;
-    await prefs.setBool(_seenLaunchPromptKey, true);
-    if (!mounted) return;
-    final l10n = AppLocalizations.of(context)!;
-    showModalBottomSheet<void>(
-      context: context,
-      builder: (context) => Padding(
-        padding: const EdgeInsets.all(24),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text(
-              l10n.joinClubTitle,
-              style: Theme.of(context).textTheme.titleLarge,
-            ),
-            const SizedBox(height: 8),
-            Text(l10n.joinClubBody, textAlign: TextAlign.center),
-            const SizedBox(height: 16),
-            Row(
-              children: [
-                Expanded(
-                  child: OutlinedButton(
-                    onPressed: () => Navigator.of(context).pop(),
-                    child: Text(l10n.notNow),
-                  ),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: FilledButton(
-                    onPressed: () {
-                      Navigator.of(context).pop();
-                      _openSignIn();
-                    },
-                    child: Text(l10n.signUp),
-                  ),
-                ),
-              ],
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  void _openSignIn() {
-    Navigator.of(context).push(
-      MaterialPageRoute<void>(builder: (_) => const SignInChooserScreen()),
-    );
-  }
-
-  void _openProfile() {
-    Navigator.of(
-      context,
-    ).push(MaterialPageRoute<void>(builder: (_) => const ProfileScreen()));
-  }
-
-  void _openCart() {
-    Navigator.of(
-      context,
-    ).push(MaterialPageRoute<void>(builder: (_) => const CartScreen()));
-  }
-
-  void _openOrderHistory() {
-    Navigator.of(context).push(
-      MaterialPageRoute<void>(builder: (_) => const OrderHistoryScreen()),
-    );
-  }
-
-  void _openNotifications() {
-    Navigator.of(context).push(
-      MaterialPageRoute<void>(builder: (_) => const NotificationCenterScreen()),
-    );
-  }
-
-  void _openVisitUs() {
-    Navigator.of(
-      context,
-    ).push(MaterialPageRoute<void>(builder: (_) => const VisitUsScreen()));
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final user = ref.watch(authStateChangesProvider).value;
+  Widget build(BuildContext context, WidgetRef ref) {
     final cartCount = ref.watch(cartItemCountProvider);
+    final pendingOrder = ref.watch(pendingOrderProvider).value;
     final l10n = AppLocalizations.of(context)!;
-    // Fire-and-forget: registers this device's FCM token once per
-    // sign-in. See push_registration.dart for why failures are swallowed.
-    ref.watch(pushRegistrationProvider);
+    final isMalay = Localizations.localeOf(context).languageCode == 'ms';
 
     return Scaffold(
       backgroundColor: AppColors.cream,
@@ -221,67 +78,96 @@ class _HomeShellState extends ConsumerState<HomeShell> {
           children: [
             const CopeiMark(size: 34),
             const SizedBox(width: 10),
-            Text(
-              l10n.appTitle,
-              style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                fontSize: 19,
+            Flexible(
+              child: Text(
+                l10n.appTitle,
+                overflow: TextOverflow.ellipsis,
+                style: Theme.of(context).textTheme.titleLarge?.copyWith(fontSize: 19),
               ),
             ),
           ],
         ),
         actions: [
+          TextButton(
+            onPressed: () => ref
+                .read(localeProvider.notifier)
+                .setLocale(Locale(isMalay ? 'en' : 'ms')),
+            style: TextButton.styleFrom(foregroundColor: AppColors.ink),
+            child: Text(
+              isMalay ? 'EN' : 'BM',
+              semanticsLabel: l10n.tooltipSwitchLanguage,
+            ),
+          ),
           IconButton(
             icon: const Icon(Icons.storefront),
             tooltip: l10n.tooltipVisitUs,
-            onPressed: _openVisitUs,
-          ),
-          IconButton(
-            icon: const Icon(Icons.notifications_outlined),
-            tooltip: l10n.tooltipNotifications,
-            onPressed: _openNotifications,
-          ),
-          if (user != null)
-            IconButton(
-              icon: const Icon(Icons.receipt_long),
-              tooltip: l10n.tooltipOrderHistory,
-              onPressed: _openOrderHistory,
+            onPressed: () => Navigator.of(context).push(
+              MaterialPageRoute<void>(builder: (_) => const VisitUsScreen()),
             ),
+          ),
           IconButton(
             icon: Badge(
               label: Text('$cartCount'),
               isLabelVisible: cartCount > 0,
-              // redDark, not red — white text on plain red falls short of
+              // redDark, not red: white text on plain red falls short of
               // WCAG AA contrast at this badge's small text size.
               backgroundColor: AppColors.redDark,
               child: const Icon(Icons.shopping_cart),
             ),
             tooltip: l10n.tooltipCart,
-            onPressed: _openCart,
-          ),
-          if (user == null)
-            // Icon-only, not a text button: on common phone widths (e.g.
-            // 412px/Android), the AppBar's title + 3 actions overflowed
-            // with "Sign In" as text — confirmed by testing at that exact
-            // width. Matches the icon-only style of the other actions.
-            IconButton(
-              icon: const Icon(Icons.login),
-              tooltip: l10n.tooltipSignIn,
-              onPressed: _openSignIn,
-            )
-          else
-            IconButton(
-              icon: const Icon(Icons.person),
-              tooltip: l10n.tooltipProfile,
-              onPressed: _openProfile,
+            onPressed: () => Navigator.of(context).push(
+              MaterialPageRoute<void>(builder: (_) => const CartScreen()),
             ),
+          ),
           const SizedBox(width: 4),
         ],
       ),
       body: Column(
         children: [
-          _HeroBanner(signedIn: user != null),
+          const _HeroBanner(),
+          if (pendingOrder != null) _PendingOrderBanner(total: pendingOrder.total),
           const Expanded(child: MenuScreen()),
         ],
+      ),
+    );
+  }
+}
+
+/// Brings the customer back to the Pay screen for an order they placed
+/// but may not have sent or paid yet.
+class _PendingOrderBanner extends StatelessWidget {
+  const _PendingOrderBanner({required this.total});
+
+  final double total;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+      child: Material(
+        color: AppColors.ink,
+        borderRadius: BorderRadius.circular(14),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(14),
+          onTap: () => context.go('/pay'),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+            child: Row(
+              children: [
+                const Icon(Icons.qr_code_2, color: Colors.white),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Text(
+                    l10n.homePendingOrder(formatMyr(total)),
+                    style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700),
+                  ),
+                ),
+                const Icon(Icons.chevron_right, color: Colors.white),
+              ],
+            ),
+          ),
+        ),
       ),
     );
   }
@@ -292,12 +178,12 @@ class _HomeShellState extends ConsumerState<HomeShell> {
 /// scattered coffee-bean texture, so the very first thing a visitor sees
 /// says "coffee shop," not "generic app list."
 class _HeroBanner extends StatelessWidget {
-  const _HeroBanner({required this.signedIn});
-
-  final bool signedIn;
+  const _HeroBanner();
 
   String _greeting(AppLocalizations l10n) {
     final hour = DateTime.now().hour;
+    // Copei is open 5 PM to 2 AM, so the small hours are still "evening".
+    if (hour < 5) return l10n.greetingEvening;
     if (hour < 12) return l10n.greetingMorning;
     if (hour < 17) return l10n.greetingAfternoon;
     return l10n.greetingEvening;
@@ -331,9 +217,7 @@ class _HeroBanner extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        signedIn
-                            ? l10n.homeGreetingMember(_greeting(l10n))
-                            : l10n.homeGreetingGuest(_greeting(l10n)),
+                        l10n.homeGreetingGuest(_greeting(l10n)),
                         style: const TextStyle(
                           fontSize: 22,
                           fontWeight: FontWeight.w900,

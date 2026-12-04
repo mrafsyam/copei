@@ -1,3 +1,16 @@
+/// One flavour choice for a drink, e.g. "Hazelnut" for a Latte. A flavour
+/// replaces the drink's base price (it doesn't add to it), matching how
+/// the menu board lists them: Latte RM10, Hazelnut Latte RM11.
+class Flavour {
+  const Flavour({required this.name, this.priceIced, this.priceHot});
+
+  final String name;
+  final double? priceIced;
+  final double? priceHot;
+
+  double? priceFor(String variant) => variant == 'iced' ? priceIced : priceHot;
+}
+
 class MenuItem {
   const MenuItem({
     required this.itemId,
@@ -7,19 +20,9 @@ class MenuItem {
     this.priceIced,
     this.priceHot,
     this.badge,
+    this.flavours = const [],
+    this.allowsAddOns = true,
   });
-
-  factory MenuItem.fromJson(Map<String, dynamic> json) {
-    return MenuItem(
-      itemId: json['itemId'] as String,
-      category: json['category'] as String? ?? '',
-      name: json['name'] as String? ?? '',
-      description: json['description'] as String? ?? '',
-      priceIced: (json['priceIced'] as num?)?.toDouble(),
-      priceHot: (json['priceHot'] as num?)?.toDouble(),
-      badge: json['badge'] as String?,
-    );
-  }
 
   final String itemId;
   final String category;
@@ -29,21 +32,40 @@ class MenuItem {
   final double? priceHot;
   final String? badge;
 
-  Map<String, dynamic> toJson() => {
-    'itemId': itemId,
-    'category': category,
-    'name': name,
-    'description': description,
-    'priceIced': priceIced,
-    'priceHot': priceHot,
-    'badge': badge,
-  };
+  /// Optional flavours. When non-empty, the item page shows a picker with
+  /// "Original" (the base price) first, then these.
+  final List<Flavour> flavours;
 
+  /// Whether Extra Shot / Syrup can be added (not offered on teas/sodas).
+  final bool allowsAddOns;
+
+  double? priceFor(String variant, {Flavour? flavour}) =>
+      flavour != null ? flavour.priceFor(variant) : (variant == 'iced' ? priceIced : priceHot);
+
+  /// Whether [variant] ('iced'/'hot') is available, for the base drink or
+  /// the given flavour.
+  bool hasVariant(String variant, {Flavour? flavour}) =>
+      priceFor(variant, flavour: flavour) != null;
+
+  /// The cheapest price across temperatures and flavours, for the menu
+  /// card's "from RM x" label.
   double? get startingPrice {
     final prices = [
       priceIced,
       priceHot,
+      for (final f in flavours) ...[f.priceIced, f.priceHot],
     ].whereType<double>().toList()..sort();
     return prices.isEmpty ? null : prices.first;
+  }
+
+  /// True when the item has more than one possible price (so the menu card
+  /// should say "from").
+  bool get hasPriceRange {
+    final prices = {
+      priceIced,
+      priceHot,
+      for (final f in flavours) ...[f.priceIced, f.priceHot],
+    }.whereType<double>();
+    return prices.length > 1;
   }
 }

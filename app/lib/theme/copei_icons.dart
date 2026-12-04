@@ -42,10 +42,7 @@ IconData categoryIcon(String category) {
 /// Matcha Range, etc.) have no photo of their own on the board, so they
 /// fall back to [categoryIcon] via [itemPhotoAsset] returning null.
 ///
-/// Keyed by the itemId scheme from the starter data in
-/// `setup-instructions/03-google-sheets-workbook-setup.md` — a real
-/// deployment's `MenuItems` sheet only gets these exact photos if its
-/// itemId values match that starter data (or are renamed to match).
+/// Keyed by the itemId values in `features/menu/menu_data.dart`.
 const _itemsWithPhotos = {
   'latte',
   'latte-gula-anau',
