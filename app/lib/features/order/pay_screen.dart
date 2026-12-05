@@ -91,10 +91,7 @@ class _PayBody extends ConsumerWidget {
               Expanded(
                 child: Text(
                   l10n.payNotSentWarning,
-                  style: const TextStyle(
-                    fontWeight: FontWeight.w700,
-                    color: AppColors.ink,
-                  ),
+                  style: const TextStyle(fontWeight: FontWeight.w700, color: AppColors.ink),
                 ),
               ),
             ],
@@ -150,9 +147,9 @@ class _PayBody extends ConsumerWidget {
                     ClipboardData(text: order.total.toStringAsFixed(2)),
                   );
                   if (!context.mounted) return;
-                  ScaffoldMessenger.of(
-                    context,
-                  ).showSnackBar(SnackBar(content: Text(l10n.payAmountCopied)));
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(content: Text(l10n.payAmountCopied)),
+                  );
                 },
                 icon: const Icon(Icons.copy, size: 18),
                 label: Text(l10n.payCopyAmount),
@@ -180,9 +177,7 @@ class _PayBody extends ConsumerWidget {
                   if (!context.mounted) return;
                   ScaffoldMessenger.of(context).showSnackBar(
                     SnackBar(
-                      content: Text(
-                        saved ? l10n.payQrSaved : l10n.payQrScreenshot,
-                      ),
+                      content: Text(saved ? l10n.payQrSaved : l10n.payQrScreenshot),
                     ),
                   );
                 },
@@ -205,10 +200,7 @@ class _PayBody extends ConsumerWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              SectionHeader(
-                icon: Icons.receipt_long,
-                title: l10n.checkoutOrderSummary,
-              ),
+              SectionHeader(icon: Icons.receipt_long, title: l10n.checkoutOrderSummary),
               for (final line in order.lines)
                 Padding(
                   padding: const EdgeInsets.symmetric(vertical: 4),

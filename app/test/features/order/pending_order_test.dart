@@ -84,11 +84,7 @@ Payment receipt: attached / will send after paying''');
       await first.read(pendingOrderProvider.future);
       await first
           .read(pendingOrderProvider.notifier)
-          .save(
-            _order(
-              placedAt: DateTime.now().subtract(const Duration(hours: 13)),
-            ),
-          );
+          .save(_order(placedAt: DateTime.now().subtract(const Duration(hours: 13))));
       first.dispose();
 
       final second = ProviderContainer();

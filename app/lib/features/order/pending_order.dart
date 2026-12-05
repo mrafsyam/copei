@@ -146,9 +146,7 @@ class PendingOrderController extends AsyncNotifier<PendingOrder?> {
     final raw = prefs.getString(_pendingOrderKey);
     if (raw == null) return null;
     try {
-      final order = PendingOrder.fromJson(
-        jsonDecode(raw) as Map<String, dynamic>,
-      );
+      final order = PendingOrder.fromJson(jsonDecode(raw) as Map<String, dynamic>);
       if (DateTime.now().difference(order.placedAt) > pendingOrderLifetime) {
         await prefs.remove(_pendingOrderKey);
         return null;
@@ -175,6 +173,4 @@ class PendingOrderController extends AsyncNotifier<PendingOrder?> {
 }
 
 final pendingOrderProvider =
-    AsyncNotifierProvider<PendingOrderController, PendingOrder?>(
-      PendingOrderController.new,
-    );
+    AsyncNotifierProvider<PendingOrderController, PendingOrder?>(PendingOrderController.new);
