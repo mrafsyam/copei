@@ -99,15 +99,20 @@ abstract final class AppTheme {
       iconButtonTheme: IconButtonThemeData(
         style: IconButton.styleFrom(foregroundColor: AppColors.ink),
       ),
+      // One "selected" look everywhere (chips, temperature buttons,
+      // radios, add-ons): ink fill or ink outline, with cream text.
       chipTheme: ChipThemeData(
         backgroundColor: Colors.white,
-        selectedColor: AppColors.amber,
+        selectedColor: AppColors.ink,
         disabledColor: AppColors.outline.withValues(alpha: 0.4),
-        side: const BorderSide(color: AppColors.outline),
+        side: WidgetStateBorderSide.resolveWith((states) => BorderSide(
+          color: states.contains(WidgetState.selected) ? AppColors.ink : AppColors.outline,
+        )),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(30)),
-        labelStyle: const TextStyle(
+        labelStyle: TextStyle(
           fontWeight: FontWeight.w700,
-          color: AppColors.ink,
+          color: WidgetStateColor.resolveWith((states) =>
+              states.contains(WidgetState.selected) ? AppColors.cream : AppColors.ink),
         ),
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
       ),
@@ -192,10 +197,16 @@ abstract final class AppTheme {
           ),
         ),
       ),
+      radioTheme: RadioThemeData(
+        fillColor: WidgetStateProperty.resolveWith((states) {
+          if (states.contains(WidgetState.disabled)) return AppColors.outline;
+          return AppColors.ink;
+        }),
+      ),
       switchTheme: SwitchThemeData(
         thumbColor: const WidgetStatePropertyAll(Colors.white),
         trackColor: WidgetStateProperty.resolveWith((states) {
-          if (states.contains(WidgetState.selected)) return AppColors.amberDark;
+          if (states.contains(WidgetState.selected)) return AppColors.ink;
           return AppColors.outline;
         }),
       ),

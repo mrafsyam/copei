@@ -53,7 +53,7 @@ Name: Ali
 Phone: 012-3456789
 Pickup: ASAP
 
-Payment receipt: attached / will send after paying''');
+Paid by DuitNow QR. Receipt attached.''');
   });
 
   test('WhatsApp link goes to Copei with the message encoded', () {
@@ -90,6 +90,50 @@ Payment receipt: attached / will send after paying''');
       final second = ProviderContainer();
       addTearDown(second.dispose);
       expect(await second.read(pendingOrderProvider.future), isNull);
+    });
+
+    test('keeps its step and cart across a restart', () async {
+      const cartLine = CartLine(
+        lineId: '1',
+        itemId: 'latte',
+        name: 'Latte',
+        variant: 'iced',
+        flavour: 'Hazelnut',
+        unitPrice: 11,
+        addOns: [CartAddOn(name: 'Extra Shot', price: 3)],
+        quantity: 2,
+      );
+      final order = PendingOrder(
+        lines: [OrderLine.fromCartLine(cartLine)],
+        name: 'Ali',
+        phone: '012-345 6789',
+        pickup: 'ASAP (about 10 min)',
+        placedAt: DateTime.now(),
+        cartLines: const [cartLine],
+      ).copyWith(stage: OrderStage.whatsAppOpened, loggedToSheet: true);
+      final first = ProviderContainer();
+      await first.read(pendingOrderProvider.future);
+      await first.read(pendingOrderProvider.notifier).save(order);
+      first.dispose();
+
+      final second = ProviderContainer();
+      addTearDown(second.dispose);
+      final restored = (await second.read(pendingOrderProvider.future))!;
+      expect(restored.stage, OrderStage.whatsAppOpened);
+      expect(restored.isPaid, isTrue);
+      expect(restored.isSent, isFalse);
+      expect(restored.loggedToSheet, isTrue);
+      expect(restored.cartLines.single.title, 'Latte (Iced, Hazelnut)');
+      expect(restored.cartLines.single.lineTotal, 28);
+    });
+
+    test('an order saved by the older version (no step) starts unpaid', () {
+      final json = _order().toJson()
+        ..remove('stage')
+        ..remove('cartLines');
+      final order = PendingOrder.fromJson(json);
+      expect(order.stage, OrderStage.placed);
+      expect(order.cartLines, isEmpty);
     });
 
     test('clear removes it', () async {

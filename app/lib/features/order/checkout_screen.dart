@@ -5,17 +5,20 @@ import 'package:intl/intl.dart';
 
 import '../../core/currency.dart';
 import '../../core/outlet_info.dart';
+import '../../core/phone.dart';
+import '../../core/pickup_slots.dart';
 import '../../core/widgets/section_header.dart';
 import '../../l10n/gen/app_localizations.dart';
 import '../../theme/app_colors.dart';
 import '../cart/cart_providers.dart';
 import 'pending_order.dart';
 
-enum _PickupMode { asap, scheduled }
+/// What goes in the WhatsApp message for an ASAP pickup.
+const asapPickupText = 'ASAP (about 10 min)';
 
-/// Name, phone and pickup time. Place order sends nothing: it saves the
-/// order on the phone and opens the Pay screen, where the customer pays by
-/// DuitNow QR and sends the order to Copei on WhatsApp.
+/// Name, phone and pickup time. "Continue to payment" sends nothing: it
+/// saves the order on the phone and opens the Pay screen, where the
+/// customer pays by DuitNow QR and then sends the order on WhatsApp.
 class CheckoutScreen extends ConsumerStatefulWidget {
   const CheckoutScreen({super.key, this.now});
 
@@ -27,27 +30,37 @@ class CheckoutScreen extends ConsumerStatefulWidget {
 }
 
 class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
+  final _formKey = GlobalKey<FormState>();
   final _nameController = TextEditingController();
   final _phoneController = TextEditingController();
-  _PickupMode _pickupMode = _PickupMode.asap;
-  TimeOfDay? _scheduledTime;
+  final _nameFocus = FocusNode();
+  final _phoneFocus = FocusNode();
+  final _pickupKey = GlobalKey();
+
+  /// null = ASAP. Otherwise one of [pickupSlots].
+  DateTime? _pickupSlot;
+  bool _pickupChosen = false;
+  bool _pickupMissing = false;
+  bool _submitted = false;
   bool _isPlacingOrder = false;
   String? _errorMessage;
 
   DateTime get _now => (widget.now ?? DateTime.now)();
-  bool get _isOpenNow => OutletInfo.isOpenAt(_now.hour);
 
   @override
   void initState() {
     super.initState();
-    // While Copei is closed, ASAP isn't possible: default to a later time.
-    if (!_isOpenNow) _pickupMode = _PickupMode.scheduled;
+    // While Copei is open, ASAP is the obvious choice. While closed the
+    // customer has to pick a time.
+    _pickupChosen = OutletInfo.isOpenAt(_now.hour);
   }
 
   @override
   void dispose() {
     _nameController.dispose();
     _phoneController.dispose();
+    _nameFocus.dispose();
+    _phoneFocus.dispose();
     super.dispose();
   }
 
@@ -57,156 +70,172 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
     final total = ref.watch(cartSubtotalProvider);
     final l10n = AppLocalizations.of(context)!;
     final theme = Theme.of(context);
+    final now = _now;
+    final isOpen = OutletInfo.isOpenAt(now.hour);
+    final slots = pickupSlots(now);
+    // A chosen slot can fall into the past while the page is open.
+    if (_pickupSlot != null && !slots.contains(_pickupSlot)) {
+      _pickupSlot = null;
+      _pickupChosen = isOpen;
+    }
 
     return Scaffold(
       appBar: AppBar(title: Text(l10n.checkoutTitle)),
-      body: ListView(
-        padding: const EdgeInsets.all(16),
-        children: [
-          _SectionCard(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                SectionHeader(icon: Icons.person_outline, title: l10n.checkoutYourDetails),
-                TextField(
-                  controller: _nameController,
-                  textInputAction: TextInputAction.next,
-                  textCapitalization: TextCapitalization.words,
-                  autofillHints: const [AutofillHints.name],
-                  decoration: InputDecoration(labelText: l10n.commonName),
-                ),
-                const SizedBox(height: 12),
-                TextField(
-                  controller: _phoneController,
-                  keyboardType: TextInputType.phone,
-                  autofillHints: const [AutofillHints.telephoneNumber],
-                  decoration: InputDecoration(
-                    labelText: l10n.checkoutPhoneLabel,
-                    hintText: l10n.checkoutPhoneHint,
+      body: Form(
+        key: _formKey,
+        autovalidateMode: _submitted ? AutovalidateMode.onUserInteraction : AutovalidateMode.disabled,
+        child: ListView(
+          padding: const EdgeInsets.all(16),
+          children: [
+            _SectionCard(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  SectionHeader(icon: Icons.person_outline, title: l10n.checkoutYourDetails),
+                  TextFormField(
+                    controller: _nameController,
+                    focusNode: _nameFocus,
+                    textInputAction: TextInputAction.next,
+                    textCapitalization: TextCapitalization.words,
+                    autofillHints: const [AutofillHints.name],
+                    decoration: InputDecoration(labelText: l10n.checkoutNameRequired),
+                    validator: (value) =>
+                        (value ?? '').trim().isEmpty ? l10n.checkoutErrorName : null,
+                    onFieldSubmitted: (_) => _phoneFocus.requestFocus(),
                   ),
-                ),
-              ],
+                  const SizedBox(height: 12),
+                  TextFormField(
+                    controller: _phoneController,
+                    focusNode: _phoneFocus,
+                    keyboardType: TextInputType.phone,
+                    autofillHints: const [AutofillHints.telephoneNumber],
+                    decoration: InputDecoration(
+                      labelText: l10n.checkoutPhoneRequired,
+                      hintText: l10n.checkoutPhoneHint,
+                      helperText: l10n.checkoutPhoneHelper,
+                    ),
+                    validator: (value) {
+                      if ((value ?? '').trim().isEmpty) return l10n.checkoutErrorPhoneEmpty;
+                      if (!MalaysianPhone.isValid(value!)) return l10n.checkoutErrorPhoneInvalid;
+                      return null;
+                    },
+                    onFieldSubmitted: (_) {
+                      // Tidy what they typed into 012-345 6789.
+                      final formatted = MalaysianPhone.format(_phoneController.text);
+                      if (formatted != null) _phoneController.text = formatted;
+                    },
+                  ),
+                ],
+              ),
             ),
-          ),
-          const SizedBox(height: 14),
-          _SectionCard(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                SectionHeader(icon: Icons.schedule, title: l10n.checkoutPickupTime),
-                if (!_isOpenNow)
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: 4),
-                    child: Text(
-                      l10n.checkoutClosedNow,
-                      style: const TextStyle(
-                        color: AppColors.warning,
-                        fontWeight: FontWeight.w700,
+            const SizedBox(height: 14),
+            _SectionCard(
+              key: _pickupKey,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  SectionHeader(icon: Icons.schedule, title: l10n.checkoutPickupTimeRequired),
+                  if (!isOpen)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 10),
+                      child: Text(
+                        l10n.checkoutClosedNow,
+                        style: const TextStyle(
+                          color: AppColors.warning,
+                          fontWeight: FontWeight.w700,
+                        ),
                       ),
                     ),
-                  ),
-                // Plain ListTiles with a Radio, not RadioListTiles: a
-                // RadioListTile only reacts when its value changes, so an
-                // already-selected "Schedule for later" (the default while
-                // Copei is closed) couldn't open the time picker.
-                RadioGroup<_PickupMode>(
-                  groupValue: _pickupMode,
-                  onChanged: (mode) {
-                    if (mode == _PickupMode.asap) {
-                      setState(() => _pickupMode = _PickupMode.asap);
-                    } else {
-                      _chooseScheduledTime();
-                    }
-                  },
-                  child: Column(
+                  // Only times Copei can actually make: ASAP while open, and
+                  // every half hour from now until closing. Nothing past or
+                  // closed can be picked.
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
                     children: [
-                      ListTile(
-                        contentPadding: EdgeInsets.zero,
-                        enabled: _isOpenNow,
-                        leading: Radio<_PickupMode>(
-                          value: _PickupMode.asap,
-                          enabled: _isOpenNow,
-                          activeColor: AppColors.amberDark,
+                      if (isOpen)
+                        ChoiceChip(
+                          label: Text(l10n.checkoutAsap),
+                          selected: _pickupChosen && _pickupSlot == null,
+                          showCheckmark: false,
+                          onSelected: (_) => _choosePickup(null),
                         ),
-                        title: Text(l10n.checkoutAsap),
-                        onTap: () => setState(() => _pickupMode = _PickupMode.asap),
-                      ),
-                      ListTile(
-                        contentPadding: EdgeInsets.zero,
-                        leading: const Radio<_PickupMode>(
-                          value: _PickupMode.scheduled,
-                          activeColor: AppColors.amberDark,
+                      for (final slot in slots)
+                        ChoiceChip(
+                          label: Text(_slotLabel(context, slot, now)),
+                          selected: _pickupChosen && _pickupSlot == slot,
+                          showCheckmark: false,
+                          onSelected: (_) => _choosePickup(slot),
                         ),
-                        title: Text(
-                          _scheduledTime == null
-                              ? l10n.checkoutScheduleForLater
-                              : l10n.checkoutPickupAt(_scheduledTime!.format(context)),
-                        ),
-                        trailing: Icon(
-                          _scheduledTime == null ? Icons.schedule : Icons.edit_outlined,
-                          color: AppColors.inkSoft,
-                          semanticLabel: _scheduledTime == null ? null : l10n.checkoutChangeTime,
-                        ),
-                        onTap: _chooseScheduledTime,
-                      ),
                     ],
                   ),
-                ),
-                Text(l10n.checkoutOutletHours(l10n.outletHours), style: theme.textTheme.bodySmall),
-              ],
-            ),
-          ),
-          const SizedBox(height: 14),
-          _SectionCard(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                SectionHeader(icon: Icons.receipt_long, title: l10n.checkoutOrderSummary),
-                for (final line in cartLines)
-                  Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 4),
-                    child: Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text('${line.quantity}x ${line.title}'),
-                              if (line.addOnLabel != null)
-                                Text(
-                                  line.addOnLabel!,
-                                  style: theme.textTheme.bodySmall?.copyWith(
-                                    color: AppColors.inkSoft,
-                                  ),
-                                ),
-                            ],
-                          ),
-                        ),
-                        Text(formatMyr(line.lineTotal)),
-                      ],
+                  if (_pickupMissing)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 8),
+                      child: Text(
+                        l10n.checkoutErrorPickTime,
+                        style: const TextStyle(color: AppColors.error, fontWeight: FontWeight.w600),
+                      ),
                     ),
-                  ),
-              ],
-            ),
-          ),
-          if (_errorMessage != null) ...[
-            const SizedBox(height: 12),
-            Container(
-              padding: const EdgeInsets.all(12),
-              decoration: BoxDecoration(
-                color: AppColors.errorBg,
-                borderRadius: BorderRadius.circular(12),
-              ),
-              child: Text(
-                _errorMessage!,
-                style: const TextStyle(color: AppColors.error, fontWeight: FontWeight.w600),
+                  const SizedBox(height: 12),
+                  Text(l10n.checkoutTimeConfirmNote, style: theme.textTheme.bodyMedium),
+                  const SizedBox(height: 2),
+                  Text(l10n.checkoutOutletHours(l10n.outletHours), style: theme.textTheme.bodySmall),
+                ],
               ),
             ),
+            const SizedBox(height: 14),
+            _SectionCard(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  SectionHeader(icon: Icons.receipt_long, title: l10n.checkoutOrderSummary),
+                  for (final line in cartLines)
+                    Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 4),
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text('${line.quantity}x ${line.title}'),
+                                if (line.addOnLabel != null)
+                                  Text(
+                                    line.addOnLabel!,
+                                    style: theme.textTheme.bodySmall?.copyWith(
+                                      color: AppColors.inkSoft,
+                                    ),
+                                  ),
+                              ],
+                            ),
+                          ),
+                          Text(formatMyr(line.lineTotal)),
+                        ],
+                      ),
+                    ),
+                ],
+              ),
+            ),
+            if (_errorMessage != null) ...[
+              const SizedBox(height: 12),
+              Container(
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: AppColors.errorBg,
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: Text(
+                  _errorMessage!,
+                  style: const TextStyle(color: AppColors.error, fontWeight: FontWeight.w600),
+                ),
+              ),
+            ],
           ],
-        ],
+        ),
       ),
-      // Pinned, so Place order and the total are always on screen.
+      // Pinned, so the button and the total are always on screen.
       bottomNavigationBar: SafeArea(
         child: Container(
           padding: const EdgeInsets.fromLTRB(20, 12, 20, 12),
@@ -234,9 +263,9 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
               ),
               const SizedBox(height: 10),
               FilledButton(
-                onPressed: _isPlacingOrder ? null : _placeOrder,
+                onPressed: _isPlacingOrder ? null : _continueToPayment,
                 style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(52)),
-                child: Text(l10n.checkoutPlaceOrder),
+                child: Text(l10n.checkoutContinueToPayment),
               ),
             ],
           ),
@@ -245,78 +274,115 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
     );
   }
 
-  Future<void> _chooseScheduledTime() async {
-    final picked = await _pickScheduledTime(context);
-    if (picked == null || !mounted) return;
+  /// "9:30 PM", or "12:30 AM (Sat)" for times after midnight, so a late
+  /// pickup can't be mistaken for one earlier today.
+  String _slotLabel(BuildContext context, DateTime slot, DateTime now) {
+    final locale = Localizations.localeOf(context).toLanguageTag();
+    // Newer locale data puts a narrow no-break space before AM/PM; use a
+    // plain one so the label matches everywhere else.
+    final time = DateFormat.jm(locale).format(slot).replaceAll('\u202f', ' ');
+    final sameDay = slot.year == now.year && slot.month == now.month && slot.day == now.day;
+    return sameDay ? time : '$time (${DateFormat.E(locale).format(slot)})';
+  }
+
+  void _choosePickup(DateTime? slot) {
     setState(() {
-      _pickupMode = _PickupMode.scheduled;
-      _scheduledTime = picked;
+      _pickupSlot = slot;
+      _pickupChosen = true;
+      _pickupMissing = false;
     });
   }
 
-  Future<TimeOfDay?> _pickScheduledTime(BuildContext context) {
-    return showTimePicker(
-      context: context,
-      initialTime: _isOpenNow
-          ? TimeOfDay.fromDateTime(_now.add(const Duration(minutes: 30)))
-          : const TimeOfDay(hour: OutletInfo.openHour, minute: 0),
-    );
-  }
-
+  /// The pickup as written in the WhatsApp message: always English, with
+  /// the day so the owner can't misread a time after midnight.
   String get _pickupValue {
-    if (_pickupMode == _PickupMode.asap || _scheduledTime == null) return 'ASAP';
-    final t = _scheduledTime!;
-    return DateFormat('h:mm a').format(DateTime(2000, 1, 1, t.hour, t.minute));
+    final slot = _pickupSlot;
+    if (slot == null) return asapPickupText;
+    return DateFormat('h:mm a, EEE d MMM', 'en').format(slot);
   }
 
-  Future<void> _placeOrder() async {
+  Future<void> _continueToPayment() async {
     final l10n = AppLocalizations.of(context)!;
     final cartLines = ref.read(cartControllerProvider);
-    setState(() => _errorMessage = null);
+    setState(() {
+      _errorMessage = null;
+      _submitted = true;
+      _pickupMissing = !_pickupChosen;
+    });
 
     if (cartLines.isEmpty) {
       setState(() => _errorMessage = l10n.checkoutErrorEmptyCart);
       return;
     }
-    if (_nameController.text.trim().isEmpty || _phoneController.text.trim().isEmpty) {
-      setState(() => _errorMessage = l10n.checkoutErrorGuestDetails);
+    final formValid = _formKey.currentState!.validate();
+    if (!formValid) {
+      // Take them to the first field that needs fixing.
+      if (_nameController.text.trim().isEmpty) {
+        _nameFocus.requestFocus();
+      } else {
+        _phoneFocus.requestFocus();
+      }
       return;
     }
-    if (_pickupMode == _PickupMode.scheduled) {
-      if (_scheduledTime == null) {
-        setState(() => _errorMessage = l10n.checkoutErrorPickTime);
-        return;
+    if (!_pickupChosen) {
+      final pickupContext = _pickupKey.currentContext;
+      if (pickupContext != null) {
+        Scrollable.ensureVisible(pickupContext, duration: const Duration(milliseconds: 250));
       }
-      if (!OutletInfo.isOpenAt(_scheduledTime!.hour)) {
-        setState(() => _errorMessage = l10n.checkoutErrorOutletHours(l10n.outletHours));
-        return;
-      }
+      return;
+    }
+
+    final existing = ref.read(pendingOrderProvider).value;
+    if (existing != null && existing.isPaid && !existing.isSent) {
+      final replace = await showDialog<bool>(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: Text(l10n.checkoutReplaceTitle),
+          content: Text(l10n.checkoutReplaceBody),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(context).pop(false),
+              child: Text(l10n.payNewOrderKeep),
+            ),
+            TextButton(
+              onPressed: () => Navigator.of(context).pop(true),
+              child: Text(l10n.checkoutReplaceConfirm),
+            ),
+          ],
+        ),
+      );
+      if (replace != true || !mounted) return;
     }
 
     setState(() => _isPlacingOrder = true);
+    final phone = MalaysianPhone.format(_phoneController.text)!;
     final order = PendingOrder(
       lines: cartLines.map(OrderLine.fromCartLine).toList(),
       name: _nameController.text.trim(),
-      phone: _phoneController.text.trim(),
+      phone: phone,
       pickup: _pickupValue,
-      placedAt: _now,
+      // The real clock, not [CheckoutScreen.now]: this decides when the
+      // saved order expires.
+      placedAt: DateTime.now(),
+      cartLines: cartLines,
     );
     await ref.read(pendingOrderProvider.notifier).save(order);
-    ref.read(cartControllerProvider.notifier).clear();
+    // The cart stays until the order is sent, so "Edit order" can bring
+    // it back.
     if (!mounted) return;
     context.go('/pay');
   }
 }
 
 class _SectionCard extends StatelessWidget {
-  const _SectionCard({required this.child});
+  const _SectionCard({super.key, required this.child});
 
   final Widget child;
 
   @override
   Widget build(BuildContext context) {
-    // A Material (not a decorated Container), so the pickup-time
-    // RadioListTiles inside can paint their ink splashes.
+    // A Material (not a decorated Container), so ink splashes inside can
+    // paint.
     return Padding(
       padding: const EdgeInsets.only(bottom: 4),
       child: Material(

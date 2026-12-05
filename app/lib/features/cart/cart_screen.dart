@@ -28,7 +28,33 @@ class CartScreen extends ConsumerWidget {
             )
           : ListView(
               padding: const EdgeInsets.all(16),
-              children: [for (final line in lines) _CartLineTile(line: line)],
+              children: [
+                for (final line in lines) _CartLineTile(line: line),
+                OutlinedButton.icon(
+                  onPressed: () => Navigator.of(context).maybePop(),
+                  style: OutlinedButton.styleFrom(
+                    minimumSize: const Size.fromHeight(52),
+                    side: const BorderSide(color: AppColors.outline, width: 1.5),
+                  ),
+                  icon: const Icon(Icons.add),
+                  label: Text(l10n.cartAddAnother),
+                ),
+                const SizedBox(height: 16),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    const Icon(Icons.schedule, size: 16, color: AppColors.inkSoft),
+                    const SizedBox(width: 6),
+                    Flexible(
+                      child: Text(
+                        l10n.checkoutOutletHours(l10n.outletHours),
+                        style: Theme.of(context).textTheme.bodySmall,
+                        textAlign: TextAlign.center,
+                      ),
+                    ),
+                  ],
+                ),
+              ],
             ),
       bottomNavigationBar: lines.isEmpty
           ? null
@@ -136,9 +162,9 @@ class _CartLineTile extends ConsumerWidget {
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
+                // Full 48px tap targets.
                 IconButton(
-                  visualDensity: VisualDensity.compact,
-                  icon: const Icon(Icons.remove_circle_outline, size: 20),
+                  icon: const Icon(Icons.remove_circle_outline, size: 22),
                   color: AppColors.roast,
                   tooltip: l10n.a11yDecreaseQuantity,
                   onPressed: () => ref
@@ -147,8 +173,7 @@ class _CartLineTile extends ConsumerWidget {
                 ),
                 Text('${line.quantity}', style: const TextStyle(fontWeight: FontWeight.w700)),
                 IconButton(
-                  visualDensity: VisualDensity.compact,
-                  icon: const Icon(Icons.add_circle_outline, size: 20),
+                  icon: const Icon(Icons.add_circle_outline, size: 22),
                   color: AppColors.roast,
                   tooltip: l10n.a11yIncreaseQuantity,
                   onPressed: () => ref

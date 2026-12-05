@@ -7,6 +7,7 @@ import '../../theme/app_colors.dart';
 import '../../theme/copei_icons.dart';
 import '../cart/cart_models.dart';
 import '../cart/cart_providers.dart';
+import '../cart/cart_screen.dart';
 import 'menu_models.dart';
 
 class ItemDetailScreen extends ConsumerStatefulWidget {
@@ -45,7 +46,26 @@ class _ItemDetailScreenState extends ConsumerState<ItemDetailScreen> {
 
   List<CartAddOn> get _selectedAddOns => !widget.item.allowsAddOns
       ? const []
-      : addOnCatalog.where((a) => _selectedAddOnNames.contains(a.name)).toList();
+      : addOnCatalog
+            .where((a) => _selectedAddOnNames.contains(a.name))
+            .map((a) => addOnFor(a, flavour: _flavour?.name))
+            .toList();
+
+  /// Temperature buttons show the Original drink's price, with the dearer
+  /// temperature as an extra ("Hot · RM 9.00", "Iced · +RM 1.00"), so the
+  /// labels don't change when a flavour is picked.
+  String _variantLabel(String variant) {
+    final item = widget.item;
+    final hot = item.priceHot;
+    final iced = item.priceIced;
+    final price = item.priceFor(variant);
+    if (hot == null || iced == null || price == null) {
+      return formatMyr(price ?? 0);
+    }
+    final cheaper = hot <= iced ? 'hot' : 'iced';
+    if (variant == cheaper) return formatMyr(price);
+    return '+${formatMyr(price - item.priceFor(cheaper)!)}';
+  }
 
   double get _totalPrice =>
       (_unitPrice + _selectedAddOns.fold(0.0, (s, a) => s + a.price)) *
@@ -95,16 +115,12 @@ class _ItemDetailScreenState extends ConsumerState<ItemDetailScreen> {
                       ButtonSegment(
                         value: 'iced',
                         icon: const Icon(Icons.ac_unit, size: 16),
-                        label: Text(l10n.itemVariantIced(
-                          formatMyr(item.priceFor('iced', flavour: _flavour)!),
-                        )),
+                        label: Text(l10n.itemVariantIced(_variantLabel('iced'))),
                       ),
                       ButtonSegment(
                         value: 'hot',
                         icon: const Icon(Icons.local_fire_department, size: 16),
-                        label: Text(l10n.itemVariantHot(
-                          formatMyr(item.priceFor('hot', flavour: _flavour)!),
-                        )),
+                        label: Text(l10n.itemVariantHot(_variantLabel('hot'))),
                       ),
                     ],
                     selected: {_variant},
@@ -120,17 +136,17 @@ class _ItemDetailScreenState extends ConsumerState<ItemDetailScreen> {
                     spacing: 8,
                     runSpacing: 8,
                     children: [
+                      // Original has no price; flavours show what they add.
                       _FlavourChip(
                         label: l10n.itemFlavourOriginal,
-                        price: item.priceFor(_variant) ?? item.startingPrice!,
+                        extra: 0,
                         selected: _flavour == null,
                         onTap: () => _selectFlavour(null),
                       ),
                       for (final flavour in item.flavours)
                         _FlavourChip(
                           label: flavour.name,
-                          price: flavour.priceFor(_variant) ??
-                              (flavour.priceIced ?? flavour.priceHot)!,
+                          extra: item.flavourExtra(flavour, _variant),
                           selected: _flavour == flavour,
                           onTap: () => _selectFlavour(flavour),
                         ),
@@ -142,7 +158,7 @@ class _ItemDetailScreenState extends ConsumerState<ItemDetailScreen> {
                 Text(l10n.itemAddOns, style: Theme.of(context).textTheme.titleMedium),
                 const SizedBox(height: 10),
                 for (final addOn in addOnCatalog) _AddOnTile(
-                  addOn: addOn,
+                  addOn: addOnFor(addOn, flavour: _flavour?.name),
                   selected: _selectedAddOnNames.contains(addOn.name),
                   onChanged: (checked) => setState(() {
                     if (checked) {
@@ -154,29 +170,39 @@ class _ItemDetailScreenState extends ConsumerState<ItemDetailScreen> {
                 ),
                 const SizedBox(height: 24),
                 ],
-                Row(
-                  children: [
-                    Text(l10n.itemQuantity, style: Theme.of(context).textTheme.titleMedium),
-                    const Spacer(),
-                    _QuantityStepper(
-                      quantity: _quantity,
-                      onDecrement: _quantity > 1 ? () => setState(() => _quantity--) : null,
-                      onIncrement: () => setState(() => _quantity++),
-                    ),
-                  ],
-                ),
               ],
             ),
           ),
+          // Quantity and Add to cart together, always on screen.
           SafeArea(
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(20, 12, 20, 20),
-              child: FilledButton(
-                onPressed: _addToCart,
-                style: FilledButton.styleFrom(
-                  minimumSize: const Size.fromHeight(54),
-                ),
-                child: Text(l10n.itemAddToCart(formatMyr(_totalPrice))),
+            child: Container(
+              padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
+              decoration: const BoxDecoration(
+                color: Colors.white,
+                border: Border(top: BorderSide(color: AppColors.outline)),
+              ),
+              child: Row(
+                children: [
+                  _QuantityStepper(
+                    quantity: _quantity,
+                    onDecrement: _quantity > 1 ? () => setState(() => _quantity--) : null,
+                    onIncrement: () => setState(() => _quantity++),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: FilledButton(
+                      onPressed: _addToCart,
+                      style: FilledButton.styleFrom(
+                        minimumSize: const Size.fromHeight(54),
+                        padding: const EdgeInsets.symmetric(horizontal: 12),
+                      ),
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Text(l10n.itemAddToCart(formatMyr(_totalPrice))),
+                      ),
+                    ),
+                  ),
+                ],
               ),
             ),
           ),
@@ -186,8 +212,7 @@ class _ItemDetailScreenState extends ConsumerState<ItemDetailScreen> {
   }
 
   void _addToCart() {
-    ref.read(cartControllerProvider.notifier).addItem(
-      CartLine(
+    final line = CartLine(
         lineId: DateTime.now().microsecondsSinceEpoch.toString(),
         itemId: widget.item.itemId,
         name: widget.item.name,
@@ -196,12 +221,25 @@ class _ItemDetailScreenState extends ConsumerState<ItemDetailScreen> {
         unitPrice: _unitPrice,
         addOns: _selectedAddOns,
         quantity: _quantity,
-      ),
     );
-    Navigator.of(context).pop();
-    ScaffoldMessenger.of(context).showSnackBar(
+    ref.read(cartControllerProvider.notifier).addItem(line);
+    final l10n = AppLocalizations.of(context)!;
+    final navigator = Navigator.of(context);
+    final messenger = ScaffoldMessenger.of(context);
+    navigator.pop();
+    // Say exactly what went in, with a shortcut to the cart.
+    messenger.showSnackBar(
       SnackBar(
-        content: Text(AppLocalizations.of(context)!.itemAddedSnackbar(widget.item.name)),
+        content: Text(l10n.itemAddedSnackbar(
+          _quantity > 1 ? '${_quantity}x ${line.title}' : line.title,
+        )),
+        action: SnackBarAction(
+          label: l10n.cartView,
+          textColor: AppColors.amber,
+          onPressed: () => navigator.push(
+            MaterialPageRoute<void>(builder: (_) => const CartScreen()),
+          ),
+        ),
       ),
     );
   }
@@ -322,7 +360,7 @@ class _AddOnTile extends StatelessWidget {
         onTap: () => onChanged(!selected),
         label: '${addOn.name}, +${formatMyr(addOn.price)}',
         child: Material(
-          color: selected ? AppColors.amberPale : Colors.white,
+          color: Colors.white,
           borderRadius: BorderRadius.circular(14),
           child: InkWell(
             borderRadius: BorderRadius.circular(14),
@@ -331,15 +369,18 @@ class _AddOnTile extends StatelessWidget {
               padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
               decoration: BoxDecoration(
                 borderRadius: BorderRadius.circular(14),
+                // Same "selected" look as chips and the temperature
+                // buttons: ink.
                 border: Border.all(
-                  color: selected ? AppColors.amberDark : AppColors.outline,
+                  color: selected ? AppColors.ink : AppColors.outline,
+                  width: selected ? 2 : 1,
                 ),
               ),
               child: Row(
                 children: [
                   Icon(
                     selected ? Icons.check_circle : Icons.add_circle_outline,
-                    color: selected ? AppColors.amberDark : AppColors.inkSoft,
+                    color: selected ? AppColors.ink : AppColors.inkSoft,
                   ),
                   const SizedBox(width: 12),
                   Expanded(child: Text(addOn.name)),
@@ -409,20 +450,22 @@ class _QuantityStepper extends StatelessWidget {
 class _FlavourChip extends StatelessWidget {
   const _FlavourChip({
     required this.label,
-    required this.price,
+    required this.extra,
     required this.selected,
     required this.onTap,
   });
 
   final String label;
-  final double price;
+
+  /// What this flavour adds to the price; 0 shows no price.
+  final double extra;
   final bool selected;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
     return ChoiceChip(
-      label: Text('$label · ${formatMyr(price)}'),
+      label: Text(extra == 0 ? label : '$label · +${formatMyr(extra)}'),
       selected: selected,
       showCheckmark: false,
       onSelected: (_) => onTap(),

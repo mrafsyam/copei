@@ -47,6 +47,18 @@ class MenuItem {
   bool hasVariant(String variant, {Flavour? flavour}) =>
       priceFor(variant, flavour: flavour) != null;
 
+  /// What [flavour] adds to the Original drink's price, e.g. +RM1 for a
+  /// Hazelnut Latte. Measured at a temperature both are sold at, so it
+  /// stays the same whichever temperature is picked.
+  double flavourExtra(Flavour flavour, String variant) {
+    for (final v in [variant, 'iced', 'hot']) {
+      final base = priceFor(v);
+      final withFlavour = flavour.priceFor(v);
+      if (base != null && withFlavour != null) return withFlavour - base;
+    }
+    return 0;
+  }
+
   /// The cheapest price across temperatures and flavours, for the menu
   /// card's "from RM x" label.
   double? get startingPrice {

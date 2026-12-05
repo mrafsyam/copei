@@ -50,7 +50,24 @@ class OrderLine {
   }
 }
 
-/// An order the customer has placed but may not have sent or paid yet.
+/// Where the customer is with an order. The steps are fixed: pay first,
+/// then send the order and receipt on WhatsApp.
+enum OrderStage {
+  /// Saved on the phone; not paid yet.
+  placed,
+
+  /// The customer says they've paid by DuitNow QR.
+  paid,
+
+  /// WhatsApp was opened with the order typed in, but the customer hasn't
+  /// told us yet whether they pressed Send.
+  whatsAppOpened,
+
+  /// The customer says they pressed Send. Copei has the order.
+  sent,
+}
+
+/// An order the customer has placed but may not have paid or sent yet.
 /// There is no backend: this lives only on the customer's phone, so the
 /// Pay screen survives the browser reloading while they're in their
 /// banking app. The order only reaches Copei when they send it on WhatsApp.
@@ -61,6 +78,8 @@ class PendingOrder {
     required this.phone,
     required this.pickup,
     required this.placedAt,
+    this.stage = OrderStage.placed,
+    this.cartLines = const [],
     this.loggedToSheet = false,
   });
 
@@ -72,6 +91,10 @@ class PendingOrder {
     phone: json['phone'] as String,
     pickup: json['pickup'] as String,
     placedAt: DateTime.parse(json['placedAt'] as String),
+    stage: OrderStage.values.asNameMap()[json['stage']] ?? OrderStage.placed,
+    cartLines: ((json['cartLines'] as List?) ?? const [])
+        .map((e) => CartLine.fromJson(e as Map<String, dynamic>))
+        .toList(),
     loggedToSheet: json['loggedToSheet'] as bool? ?? false,
   );
 
@@ -79,20 +102,30 @@ class PendingOrder {
   final String name;
   final String phone;
 
-  /// "ASAP" or a time such as "9:30 PM".
+  /// "ASAP (about 10 min)" or a time such as "9:30 PM, Fri 5 Dec".
   final String pickup;
   final DateTime placedAt;
+  final OrderStage stage;
+
+  /// The cart this order came from, so "Edit order" can put it back even
+  /// after the browser reloaded and the in-memory cart was lost.
+  final List<CartLine> cartLines;
 
   /// Whether this order has already been sent to the Google Sheet log, so
   /// tapping "Send order on WhatsApp" again doesn't add a second row.
   final bool loggedToSheet;
 
-  PendingOrder copyWith({bool? loggedToSheet}) => PendingOrder(
+  bool get isPaid => stage != OrderStage.placed;
+  bool get isSent => stage == OrderStage.sent;
+
+  PendingOrder copyWith({OrderStage? stage, bool? loggedToSheet}) => PendingOrder(
     lines: lines,
     name: name,
     phone: phone,
     pickup: pickup,
     placedAt: placedAt,
+    stage: stage ?? this.stage,
+    cartLines: cartLines,
     loggedToSheet: loggedToSheet ?? this.loggedToSheet,
   );
 
@@ -104,11 +137,14 @@ class PendingOrder {
     'phone': phone,
     'pickup': pickup,
     'placedAt': placedAt.toIso8601String(),
+    'stage': stage.name,
+    'cartLines': cartLines.map((l) => l.toJson()).toList(),
     'loggedToSheet': loggedToSheet,
   };
 
   /// The text pre-filled in WhatsApp. Kept in English whatever the app's
-  /// language, so the owner always gets the same format.
+  /// language, so the owner always gets the same format. The customer only
+  /// reaches this after paying, so it asks for the receipt in the chat.
   String get whatsAppMessage {
     final buffer = StringBuffer()
       ..writeln('Hi Copei! New order:')
@@ -123,7 +159,7 @@ class PendingOrder {
       ..writeln('Phone: $phone')
       ..writeln('Pickup: $pickup')
       ..writeln()
-      ..write('Payment receipt: attached / will send after paying');
+      ..write('Paid by DuitNow QR. Receipt attached.');
     return buffer.toString();
   }
 

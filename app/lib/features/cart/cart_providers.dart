@@ -26,6 +26,9 @@ class CartController extends Notifier<List<CartLine>> {
   }
 
   void clear() => state = [];
+
+  /// Puts back the drinks of an order, so the customer can change it.
+  void restore(List<CartLine> lines) => state = [...lines];
 }
 
 final cartControllerProvider = NotifierProvider<CartController, List<CartLine>>(
