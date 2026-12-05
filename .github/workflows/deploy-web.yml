@@ -37,7 +37,9 @@ jobs:
       - run: flutter pub get
 
       # The site lives under /copei/, so assets must be loaded from there.
-      - run: flutter build web --release --base-href /copei/
+      # ORDER_LOG_URL (a repository variable) is the Apps Script web app that
+      # logs orders to the Google Sheet; empty turns logging off.
+      - run: flutter build web --release --base-href /copei/ --dart-define=ORDER_LOG_URL=${{ vars.ORDER_LOG_URL }}
 
       - uses: actions/configure-pages@v5
 

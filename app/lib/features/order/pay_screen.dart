@@ -8,6 +8,7 @@ import '../../core/currency.dart';
 import '../../core/widgets/section_header.dart';
 import '../../l10n/gen/app_localizations.dart';
 import '../../theme/app_colors.dart';
+import 'order_log.dart';
 import 'pending_order.dart';
 import 'qr_saver.dart';
 
@@ -100,7 +101,18 @@ class _PayBody extends ConsumerWidget {
 
         // 2. Send order on WhatsApp: works before or after paying.
         FilledButton.icon(
-          onPressed: () => launchUrl(order.whatsAppUri, mode: LaunchMode.externalApplication),
+          onPressed: () {
+            // Log to the Google Sheet once per order. Fire-and-forget: it
+            // never waits on the network, so WhatsApp opens straight away.
+            final logged = !order.loggedToSheet && logOrderToSheet(order);
+            launchUrl(order.whatsAppUri, mode: LaunchMode.externalApplication);
+            if (logged) {
+              ref
+                  .read(pendingOrderProvider.notifier)
+                  .save(order.copyWith(loggedToSheet: true))
+                  .ignore();
+            }
+          },
           icon: const Icon(Icons.chat),
           label: Text(l10n.paySendOnWhatsApp),
           style: FilledButton.styleFrom(
