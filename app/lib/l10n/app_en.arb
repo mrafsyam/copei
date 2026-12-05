@@ -19,21 +19,17 @@
       }
     }
   },
-  "heroSubtitle": "Freshly brewed, always on time ☕",
+  "homeOpenNow": "Open now · until 2 AM",
+  "homeClosedNow": "Closed · opens 5 PM. You can order ahead for tonight.",
   "menuEmptyTitle": "No items on the menu yet",
   "menuEmptySubtitle": "Check back soon — we're brewing something up.",
   "menuCategoryAll": "All",
   "itemTemperature": "Temperature",
-  "itemVariantIced": "Iced · {price}",
-  "@itemVariantIced": {
-    "placeholders": {
-      "price": {
-        "type": "String"
-      }
-    }
-  },
-  "itemVariantHot": "Hot · {price}",
-  "@itemVariantHot": {
+  "itemVariantIced": "Iced",
+  "itemVariantHot": "Hot",
+  "itemPriceExtra": "+{price}",
+  "@itemPriceExtra": {
+    "description": "Extra cost of an option over the cheapest one, e.g. +RM 1.00.",
     "placeholders": {
       "price": {
         "type": "String"
@@ -41,9 +37,18 @@
     }
   },
   "itemAddOns": "Add-ons",
+  "itemSyrupHint": "For a sweeter drink",
   "itemQuantity": "Quantity",
   "itemAddToCart": "Add to cart — {price}",
   "@itemAddToCart": {
+    "placeholders": {
+      "price": {
+        "type": "String"
+      }
+    }
+  },
+  "itemUpdateCart": "Update cart — {price}",
+  "@itemUpdateCart": {
     "placeholders": {
       "price": {
         "type": "String"
@@ -58,26 +63,41 @@
       }
     }
   },
+  "itemViewCart": "View cart",
   "cartTitle": "Your Cart",
   "cartEmptyTitle": "Your cart is empty.",
   "cartEmptySubtitle": "Add something delicious from the menu to get started.",
   "cartSubtotal": "Subtotal",
   "cartCheckout": "Checkout",
-  "checkoutTitle": "Checkout",
-  "checkoutYourDetails": "Your details",
-  "checkoutPhoneLabel": "Phone number",
-  "checkoutPhoneHint": "+60123456789",
-  "checkoutPickupTime": "Pickup time",
-  "checkoutAsap": "ASAP",
-  "checkoutScheduleForLater": "Schedule for later",
-  "checkoutPickupAt": "Pickup at {time}",
-  "@checkoutPickupAt": {
+  "cartAddAnother": "Add another drink",
+  "cartEditLine": "Edit {name}",
+  "@cartEditLine": {
     "placeholders": {
-      "time": {
+      "name": {
         "type": "String"
       }
     }
   },
+  "cartRemoved": "Removed {name}",
+  "@cartRemoved": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "cartUndo": "Undo",
+  "checkoutTitle": "Checkout",
+  "checkoutYourDetails": "Your details",
+  "checkoutDetailsNote": "Both needed, so Copei can confirm your order on WhatsApp.",
+  "checkoutPhoneLabel": "Phone number",
+  "checkoutPhoneHint": "012-345 6789",
+  "checkoutPickupTime": "Pickup time",
+  "checkoutAsap": "ASAP (about 10 min)",
+  "checkoutAsapNote": "Copei will confirm the time on WhatsApp.",
+  "checkoutScheduleForLater": "Schedule for later",
+  "checkoutPickSlot": "Pick a time tonight",
+  "checkoutNoSlotsLeft": "No later times left tonight. Pick ASAP, or order again from 5 PM.",
   "checkoutOutletHours": "Outlet hours: {hours}",
   "@checkoutOutletHours": {
     "placeholders": {
@@ -87,17 +107,11 @@
     }
   },
   "checkoutOrderSummary": "Order summary",
-  "checkoutPlaceOrder": "Place order",
+  "checkoutPlaceOrder": "Continue to payment",
   "checkoutErrorEmptyCart": "Your cart is empty.",
-  "checkoutErrorGuestDetails": "Please enter your name and phone number.",
-  "checkoutErrorOutletHours": "Please pick a time within outlet hours ({hours}).",
-  "@checkoutErrorOutletHours": {
-    "placeholders": {
-      "hours": {
-        "type": "String"
-      }
-    }
-  },
+  "checkoutErrorName": "Enter your name.",
+  "checkoutErrorPhone": "Enter your phone number.",
+  "checkoutErrorPhoneInvalid": "Enter a Malaysian mobile number, e.g. 012-345 6789.",
   "visitUsTitle": "Visit Us",
   "a11yIncreaseQuantity": "Increase quantity",
   "a11yDecreaseQuantity": "Decrease quantity",
@@ -124,7 +138,7 @@
     }
   },
   "tooltipSwitchLanguage": "Switch language",
-  "homePendingOrder": "Your order ({total}) is waiting. Tap to pay or send it.",
+  "homePendingOrder": "Your order ({total}) isn't sent yet. Tap to pay and send it.",
   "@homePendingOrder": {
     "placeholders": {
       "total": {
@@ -132,24 +146,68 @@
       }
     }
   },
+  "homeOrderSent": "Order sent at {time}. Copei will confirm on WhatsApp.",
+  "@homeOrderSent": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
   "checkoutClosedNow": "We're closed right now. Pick a pickup time from 5 PM.",
-  "checkoutChangeTime": "Change time",
   "checkoutPayNext": "You'll pay by DuitNow QR on the next screen.",
   "checkoutErrorPickTime": "Please pick a pickup time.",
   "payTitle": "Pay & send order",
   "payNoOrder": "There's no order waiting. Pick something from the menu first.",
   "payBackToMenu": "Back to menu",
-  "payNotSentWarning": "Your order is NOT sent until you press Send in WhatsApp. You can pay before or after.",
+  "payLoadError": "We couldn't open your order. Go back to the menu and order again, or WhatsApp Copei on {phone}.",
+  "@payLoadError": {
+    "placeholders": {
+      "phone": {
+        "type": "String"
+      }
+    }
+  },
+  "payNotSentWarning": "Your order isn't sent yet. Pay first, then send it to Copei on WhatsApp.",
+  "payStepPay": "Pay by DuitNow QR",
+  "payStepPaid": "Paid {amount}",
+  "@payStepPaid": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "payStepSend": "Send order on WhatsApp",
+  "payStepSent": "Order sent",
+  "payStepNumber": "Step {number}",
+  "@payStepNumber": {
+    "placeholders": {
+      "number": {
+        "type": "int"
+      }
+    }
+  },
+  "payStepDone": "Done",
+  "payQrNote": "The QR has no amount in it, so type in the amount above.",
+  "paySamePhoneTitle": "Paying on this phone?",
+  "paySamePhoneStep1": "Tap Save QR.",
+  "paySamePhoneStep2": "In your bank or e-wallet app, tap Scan QR and choose the photo from your gallery.",
+  "paySamePhoneStep3": "Paste the amount: tap Copy amount first.",
+  "payIvePaid": "I've paid",
+  "payNotPaidYet": "Not paid yet?",
+  "payStepSendLocked": "Pay first, then send your order here.",
   "paySendOnWhatsApp": "Send order on WhatsApp",
-  "payAttachReceiptHint": "Already paid? Attach your receipt screenshot in the same chat.",
-  "payAmountLabel": "Pay this amount",
+  "payAttachReceiptHint": "In the chat, attach your payment receipt screenshot, then press Send.",
+  "payDidYouSend": "Did you press Send in WhatsApp?",
+  "payYesSent": "Yes, it's sent",
+  "payOpenWhatsAppAgain": "Not yet, open WhatsApp again",
   "payCopyAmount": "Copy amount",
   "payAmountCopied": "Amount copied. Paste it in your banking app.",
   "payQrSemantic": "Copei Coffee DuitNow QR code",
   "paySaveQr": "Save QR",
   "payQrSaved": "QR saved. Open your banking app and scan it from your gallery.",
   "payQrScreenshot": "Take a screenshot of the QR, then scan it from your gallery.",
-  "paySamePhoneHint": "Ordering on this phone? Save the QR or take a screenshot, then in your banking or e-wallet app tap Scan QR and choose the photo from your gallery. Type the amount above.",
   "payOrderFor": "{name} · {phone}",
   "@payOrderFor": {
     "placeholders": {
@@ -170,5 +228,10 @@
     }
   },
   "payConfirmNote": "Copei will check your payment and confirm on WhatsApp before making your order.",
-  "payStartNewOrder": "Done? Start a new order"
+  "payEditOrder": "Edit order",
+  "payStartNewOrder": "Start a new order",
+  "payDiscardTitle": "Start a new order?",
+  "payDiscardBody": "This order hasn't been sent to Copei. Starting again removes it from this phone.",
+  "payDiscardConfirm": "Remove it",
+  "payDiscardCancel": "Keep it"
 }
