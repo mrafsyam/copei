@@ -1,10 +1,15 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:intl/intl.dart';
 
 import 'core/locale_provider.dart';
 import 'core/currency.dart';
+import 'core/navigation.dart';
+import 'core/outlet_info.dart';
 import 'features/cart/cart_providers.dart';
 import 'features/cart/cart_screen.dart';
 import 'features/menu/menu_screen.dart';
@@ -17,6 +22,7 @@ import 'theme/app_theme.dart';
 import 'theme/illustrations.dart';
 
 final _router = GoRouter(
+  navigatorKey: rootNavigatorKey,
   routes: [
     GoRoute(path: '/', builder: (context, state) => const HomeShell()),
     // Its own URL, so a browser reload while the customer is in their
@@ -122,31 +128,37 @@ class HomeShell extends ConsumerWidget {
           const SizedBox(width: 4),
         ],
       ),
-      body: Column(
-        children: [
-          const _HeroBanner(),
-          if (pendingOrder != null) _PendingOrderBanner(total: pendingOrder.total),
-          const Expanded(child: MenuScreen()),
+      // The hero and the order banner scroll away with the menu; the
+      // category chips stay pinned (see MenuScreen).
+      body: MenuScreen(
+        header: [
+          const SliverToBoxAdapter(child: _HeroBanner()),
+          if (pendingOrder != null)
+            SliverToBoxAdapter(child: _PendingOrderBanner(order: pendingOrder)),
         ],
       ),
     );
   }
 }
 
-/// Brings the customer back to the Pay screen for an order they placed
-/// but may not have sent or paid yet.
+/// Brings the customer back to the Pay screen for an order they haven't
+/// sent yet, or tells them it's sent once they've said so.
 class _PendingOrderBanner extends StatelessWidget {
-  const _PendingOrderBanner({required this.total});
+  const _PendingOrderBanner({required this.order});
 
-  final double total;
+  final PendingOrder order;
 
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
+    final sentAt = order.sentAt;
+    final text = sentAt == null
+        ? l10n.homePendingOrder(formatMyr(order.total))
+        : l10n.homeOrderSent(DateFormat('h:mm a').format(sentAt));
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
       child: Material(
-        color: AppColors.ink,
+        color: sentAt == null ? AppColors.ink : AppColors.success,
         borderRadius: BorderRadius.circular(14),
         child: InkWell(
           borderRadius: BorderRadius.circular(14),
@@ -155,11 +167,14 @@ class _PendingOrderBanner extends StatelessWidget {
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
             child: Row(
               children: [
-                const Icon(Icons.qr_code_2, color: Colors.white),
+                Icon(
+                  sentAt == null ? Icons.qr_code_2 : Icons.check_circle,
+                  color: Colors.white,
+                ),
                 const SizedBox(width: 10),
                 Expanded(
                   child: Text(
-                    l10n.homePendingOrder(formatMyr(total)),
+                    text,
                     style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700),
                   ),
                 ),
@@ -173,12 +188,76 @@ class _PendingOrderBanner extends StatelessWidget {
   }
 }
 
+/// "Open now · until 2 AM" or "Closed · opens 5 PM…", so customers know
+/// before they build an order.
+class _OpenStatus extends StatelessWidget {
+  const _OpenStatus({required this.isOpen});
+
+  final bool isOpen;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Padding(
+          padding: const EdgeInsets.only(top: 5),
+          child: Container(
+            width: 9,
+            height: 9,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              color: isOpen ? AppColors.success : AppColors.redDark,
+              border: Border.all(color: Colors.white, width: 1.5),
+            ),
+          ),
+        ),
+        const SizedBox(width: 7),
+        Expanded(
+          child: Text(
+            isOpen ? l10n.homeOpenNow : l10n.homeClosedNow,
+            style: const TextStyle(
+              fontSize: 14,
+              fontWeight: FontWeight.w700,
+              color: AppColors.ink,
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
 /// The gradient welcome banner above the menu — brand mark, a
 /// time-of-day-aware greeting, and a wavy scalloped bottom edge over a
 /// scattered coffee-bean texture, so the very first thing a visitor sees
 /// says "coffee shop," not "generic app list."
-class _HeroBanner extends StatelessWidget {
+class _HeroBanner extends StatefulWidget {
   const _HeroBanner();
+
+  @override
+  State<_HeroBanner> createState() => _HeroBannerState();
+}
+
+class _HeroBannerState extends State<_HeroBanner> {
+  // Re-checks the open/closed line every minute, so it flips at 5 PM and
+  // 2 AM without a reload.
+  Timer? _ticker;
+
+  @override
+  void initState() {
+    super.initState();
+    _ticker = Timer.periodic(const Duration(minutes: 1), (_) {
+      if (mounted) setState(() {});
+    });
+  }
+
+  @override
+  void dispose() {
+    _ticker?.cancel();
+    super.dispose();
+  }
 
   String _greeting(AppLocalizations l10n) {
     final hour = DateTime.now().hour;
@@ -225,15 +304,8 @@ class _HeroBanner extends StatelessWidget {
                           letterSpacing: -0.3,
                         ),
                       ),
-                      const SizedBox(height: 4),
-                      Text(
-                        l10n.heroSubtitle,
-                        style: const TextStyle(
-                          fontSize: 13.5,
-                          fontWeight: FontWeight.w600,
-                          color: AppColors.inkSoft,
-                        ),
-                      ),
+                      const SizedBox(height: 6),
+                      _OpenStatus(isOpen: OutletInfo.isOpen(DateTime.now())),
                     ],
                   ),
                 ),

@@ -53,7 +53,7 @@ Name: Ali
 Phone: 012-3456789
 Pickup: ASAP
 
-Payment receipt: attached / will send after paying''');
+Paid by DuitNow QR. Receipt attached.''');
   });
 
   test('WhatsApp link goes to Copei with the message encoded', () {

@@ -61,7 +61,11 @@ class PendingOrder {
     required this.phone,
     required this.pickup,
     required this.placedAt,
+    this.cartLines = const [],
     this.loggedToSheet = false,
+    this.paidAt,
+    this.whatsAppOpened = false,
+    this.sentAt,
   });
 
   factory PendingOrder.fromJson(Map<String, dynamic> json) => PendingOrder(
@@ -72,8 +76,18 @@ class PendingOrder {
     phone: json['phone'] as String,
     pickup: json['pickup'] as String,
     placedAt: DateTime.parse(json['placedAt'] as String),
+    cartLines: [
+      for (final l in json['cartLines'] as List? ?? const [])
+        CartLine.fromJson(l as Map<String, dynamic>),
+    ],
     loggedToSheet: json['loggedToSheet'] as bool? ?? false,
+    paidAt: _parseDate(json['paidAt']),
+    whatsAppOpened: json['whatsAppOpened'] as bool? ?? false,
+    sentAt: _parseDate(json['sentAt']),
   );
+
+  static DateTime? _parseDate(Object? value) =>
+      value is String ? DateTime.tryParse(value) : null;
 
   final List<OrderLine> lines;
   final String name;
@@ -83,17 +97,46 @@ class PendingOrder {
   final String pickup;
   final DateTime placedAt;
 
+  /// The cart as it was at checkout, so Edit order on the Pay screen can
+  /// put it back, even after the browser reloaded and lost the cart.
+  final List<CartLine> cartLines;
+
   /// Whether this order has already been sent to the Google Sheet log, so
   /// tapping "Send order on WhatsApp" again doesn't add a second row.
   final bool loggedToSheet;
 
-  PendingOrder copyWith({bool? loggedToSheet}) => PendingOrder(
+  /// When the customer said they'd paid (step 1 on the Pay screen). The
+  /// app can't see the bank transfer, so this is their word for it.
+  final DateTime? paidAt;
+
+  /// Whether the customer has opened WhatsApp with the order (step 2).
+  /// Opening isn't sending, so the Pay screen then asks whether they
+  /// pressed Send.
+  final bool whatsAppOpened;
+
+  /// When the customer confirmed they pressed Send in WhatsApp.
+  final DateTime? sentAt;
+
+  bool get isPaid => paidAt != null;
+  bool get isSent => sentAt != null;
+
+  PendingOrder copyWith({
+    bool? loggedToSheet,
+    DateTime? paidAt,
+    bool clearPaid = false,
+    bool? whatsAppOpened,
+    DateTime? sentAt,
+  }) => PendingOrder(
     lines: lines,
     name: name,
     phone: phone,
     pickup: pickup,
     placedAt: placedAt,
+    cartLines: cartLines,
     loggedToSheet: loggedToSheet ?? this.loggedToSheet,
+    paidAt: clearPaid ? null : (paidAt ?? this.paidAt),
+    whatsAppOpened: whatsAppOpened ?? this.whatsAppOpened,
+    sentAt: sentAt ?? this.sentAt,
   );
 
   double get total => lines.fold(0, (sum, l) => sum + l.lineTotal);
@@ -104,7 +147,11 @@ class PendingOrder {
     'phone': phone,
     'pickup': pickup,
     'placedAt': placedAt.toIso8601String(),
+    'cartLines': [for (final l in cartLines) l.toJson()],
     'loggedToSheet': loggedToSheet,
+    'paidAt': paidAt?.toIso8601String(),
+    'whatsAppOpened': whatsAppOpened,
+    'sentAt': sentAt?.toIso8601String(),
   };
 
   /// The text pre-filled in WhatsApp. Kept in English whatever the app's
@@ -123,7 +170,7 @@ class PendingOrder {
       ..writeln('Phone: $phone')
       ..writeln('Pickup: $pickup')
       ..writeln()
-      ..write('Payment receipt: attached / will send after paying');
+      ..write('Paid by DuitNow QR. Receipt attached.');
     return buffer.toString();
   }
 

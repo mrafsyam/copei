@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/currency.dart';
 import '../../core/widgets/category_avatar.dart';
+import '../../core/widgets/edge_fade_scroller.dart';
 import '../../core/widgets/empty_state.dart';
 import '../../l10n/gen/app_localizations.dart';
 import '../../theme/app_colors.dart';
@@ -10,8 +11,13 @@ import 'item_detail_screen.dart';
 import 'menu_models.dart';
 import 'menu_providers.dart';
 
+/// The menu: category chips that stay pinned at the top, over the drink
+/// cards. [header] slivers (the home hero) scroll away above the chips,
+/// so the drinks get the screen once the customer starts browsing.
 class MenuScreen extends ConsumerStatefulWidget {
-  const MenuScreen({super.key});
+  const MenuScreen({super.key, this.header = const []});
+
+  final List<Widget> header;
 
   @override
   ConsumerState<MenuScreen> createState() => _MenuScreenState();
@@ -26,41 +32,64 @@ class _MenuScreenState extends ConsumerState<MenuScreen> {
     final l10n = AppLocalizations.of(context)!;
 
     if (byCategory.isEmpty) {
-      return EmptyState(
-        icon: Icons.coffee_maker_outlined,
-        title: l10n.menuEmptyTitle,
-        subtitle: l10n.menuEmptySubtitle,
+      return CustomScrollView(
+        slivers: [
+          ...widget.header,
+          SliverFillRemaining(
+            hasScrollBody: false,
+            child: EmptyState(
+              icon: Icons.coffee_maker_outlined,
+              title: l10n.menuEmptyTitle,
+              subtitle: l10n.menuEmptySubtitle,
+            ),
+          ),
+        ],
       );
     }
     final categories = byCategory.keys.toList();
     final selected = categories.contains(_selectedCategory) ? _selectedCategory : null;
     final visibleCategories =
-        selected == null ? categories : categories.where((c) => c == selected);
+        selected == null ? categories : categories.where((c) => c == selected).toList();
 
-    return Column(
-      children: [
-        _CategoryChipRow(
-          categories: categories,
-          selected: selected,
-          allLabel: l10n.menuCategoryAll,
-          onSelect: (category) => setState(() => _selectedCategory = category),
+    return CustomScrollView(
+      slivers: [
+        ...widget.header,
+        SliverPersistentHeader(
+          pinned: true,
+          delegate: _PinnedChips(
+            child: EdgeFadeScroller(
+              children: [
+                ChoiceChip(
+                  label: Text(l10n.menuCategoryAll),
+                  selected: selected == null,
+                  showCheckmark: false,
+                  onSelected: (_) => setState(() => _selectedCategory = null),
+                ),
+                for (final category in categories)
+                  ChoiceChip(
+                    label: Text(category),
+                    selected: selected == category,
+                    showCheckmark: false,
+                    onSelected: (_) => setState(() => _selectedCategory = category),
+                  ),
+              ],
+            ),
+          ),
         ),
-        Expanded(
-          child: ListView(
-            padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
+        SliverPadding(
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+          sliver: SliverList.list(
             children: [
               for (final category in visibleCategories) ...[
                 Padding(
-                  padding: const EdgeInsets.only(bottom: 10, top: 4),
+                  padding: const EdgeInsets.only(bottom: 10, top: 8),
                   child: Text(
                     category,
-                    style: Theme.of(context).textTheme.headlineMedium?.copyWith(
-                      fontSize: 20,
-                    ),
+                    style: Theme.of(context).textTheme.headlineMedium?.copyWith(fontSize: 20),
                   ),
                 ),
                 for (final item in byCategory[category]!) _MenuItemCard(item: item),
-                const SizedBox(height: 12),
+                const SizedBox(height: 8),
               ],
             ],
           ),
@@ -70,67 +99,35 @@ class _MenuScreenState extends ConsumerState<MenuScreen> {
   }
 }
 
-class _CategoryChipRow extends StatelessWidget {
-  const _CategoryChipRow({
-    required this.categories,
-    required this.selected,
-    required this.allLabel,
-    required this.onSelect,
-  });
+/// Keeps the category chips at the top while the menu scrolls under them.
+class _PinnedChips extends SliverPersistentHeaderDelegate {
+  const _PinnedChips({required this.child});
 
-  final List<String> categories;
-  final String? selected;
-  final String allLabel;
-  final ValueChanged<String?> onSelect;
+  final Widget child;
+
+  static const double _height = 60;
 
   @override
-  Widget build(BuildContext context) {
-    return SizedBox(
-      height: 48,
-      child: ListView(
-        scrollDirection: Axis.horizontal,
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-        children: [
-          _CategoryChip(
-            label: allLabel,
-            selected: selected == null,
-            onTap: () => onSelect(null),
-          ),
-          for (final category in categories)
-            _CategoryChip(
-              label: category,
-              selected: selected == category,
-              onTap: () => onSelect(category),
-            ),
-        ],
-      ),
-    );
-  }
-}
-
-class _CategoryChip extends StatelessWidget {
-  const _CategoryChip({
-    required this.label,
-    required this.selected,
-    required this.onTap,
-  });
-
-  final String label;
-  final bool selected;
-  final VoidCallback onTap;
+  double get minExtent => _height;
 
   @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.only(right: 8),
-      child: ChoiceChip(
-        label: Text(label),
-        selected: selected,
-        onSelected: (_) => onTap(),
-        showCheckmark: false,
+  double get maxExtent => _height;
+
+  @override
+  Widget build(BuildContext context, double shrinkOffset, bool overlapsContent) {
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: AppColors.cream,
+        border: overlapsContent || shrinkOffset > 0
+            ? const Border(bottom: BorderSide(color: AppColors.outline))
+            : null,
       ),
+      child: Center(child: child),
     );
   }
+
+  @override
+  bool shouldRebuild(_PinnedChips oldDelegate) => oldDelegate.child != child;
 }
 
 class _MenuItemCard extends StatelessWidget {
@@ -166,20 +163,14 @@ class _MenuItemCard extends StatelessWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Row(
-                        children: [
-                          Flexible(
-                            child: Text(
-                              item.name,
-                              style: Theme.of(context).textTheme.titleMedium,
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                          ),
-                          if (item.badge != null) ...[
-                            const SizedBox(width: 6),
-                            _BadgeRibbon(label: item.badge!),
-                          ],
-                        ],
+                      // The name is what's being bought: it gets the full
+                      // width and can wrap, instead of being cut off by
+                      // the badge.
+                      Text(
+                        item.name,
+                        style: Theme.of(context).textTheme.titleMedium,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
                       ),
                       if (item.description.isNotEmpty) ...[
                         const SizedBox(height: 3),
@@ -189,6 +180,10 @@ class _MenuItemCard extends StatelessWidget {
                           maxLines: 2,
                           overflow: TextOverflow.ellipsis,
                         ),
+                      ],
+                      if (item.badge != null) ...[
+                        const SizedBox(height: 6),
+                        _BadgeRibbon(label: item.badge!),
                       ],
                     ],
                   ),

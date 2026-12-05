@@ -99,11 +99,18 @@ abstract final class AppTheme {
       iconButtonTheme: IconButtonThemeData(
         style: IconButton.styleFrom(foregroundColor: AppColors.ink),
       ),
+      // One "selected" look across the app (chips, segments, add-ons,
+      // radios): amber fill, ink border and an ink check. See DESIGN.md.
       chipTheme: ChipThemeData(
         backgroundColor: Colors.white,
         selectedColor: AppColors.amber,
         disabledColor: AppColors.outline.withValues(alpha: 0.4),
-        side: const BorderSide(color: AppColors.outline),
+        checkmarkColor: AppColors.ink,
+        side: WidgetStateBorderSide.resolveWith(
+          (states) => states.contains(WidgetState.selected)
+              ? const BorderSide(color: AppColors.ink, width: 1.5)
+              : const BorderSide(color: AppColors.outline),
+        ),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(30)),
         labelStyle: const TextStyle(
           fontWeight: FontWeight.w700,
@@ -180,17 +187,23 @@ abstract final class AppTheme {
           ),
           side: const WidgetStatePropertyAll(BorderSide(color: AppColors.ink)),
           backgroundColor: WidgetStateProperty.resolveWith((states) {
-            if (states.contains(WidgetState.selected)) return AppColors.ink;
+            if (states.contains(WidgetState.selected)) return AppColors.amber;
             return Colors.white;
           }),
-          foregroundColor: WidgetStateProperty.resolveWith((states) {
-            if (states.contains(WidgetState.selected)) return AppColors.cream;
-            return AppColors.ink;
-          }),
+          foregroundColor: const WidgetStatePropertyAll(AppColors.ink),
+          iconColor: const WidgetStatePropertyAll(AppColors.ink),
           textStyle: const WidgetStatePropertyAll(
             TextStyle(fontWeight: FontWeight.w700),
           ),
         ),
+      ),
+      radioTheme: RadioThemeData(
+        fillColor: WidgetStateProperty.resolveWith((states) {
+          if (states.contains(WidgetState.disabled)) {
+            return AppColors.inkSoft.withValues(alpha: 0.38);
+          }
+          return AppColors.ink;
+        }),
       ),
       switchTheme: SwitchThemeData(
         thumbColor: const WidgetStatePropertyAll(Colors.white),

@@ -14,6 +14,24 @@ class CartController extends Notifier<List<CartLine>> {
     state = state.where((l) => l.lineId != lineId).toList();
   }
 
+  /// Puts back a line removed by mistake (the cart's Undo), at its old
+  /// position.
+  void restoreLine(CartLine line, int index) {
+    if (state.any((l) => l.lineId == line.lineId)) return;
+    final lines = [...state];
+    lines.insert(index.clamp(0, lines.length), line);
+    state = lines;
+  }
+
+  /// Swaps a line for its edited version, keeping its place in the cart.
+  void replaceLine(String lineId, CartLine line) {
+    state = [for (final l in state) l.lineId == lineId ? line : l];
+  }
+
+  /// Replaces the whole cart, e.g. with a placed order's lines when the
+  /// customer taps Edit order on the Pay screen.
+  void replaceAll(List<CartLine> lines) => state = [...lines];
+
   void updateQuantity(String lineId, int quantity) {
     if (quantity <= 0) {
       removeLine(lineId);

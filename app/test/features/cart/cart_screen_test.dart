@@ -70,13 +70,13 @@ void main() {
       UncontrolledProviderScope(container: container, child: _localizedApp),
     );
 
-    await tester.tap(find.byIcon(Icons.add_circle_outline));
+    await tester.tap(find.byTooltip('Increase quantity'));
     await tester.pump();
     expect(container.read(cartControllerProvider).single.quantity, 2);
 
-    await tester.tap(find.byIcon(Icons.remove_circle_outline));
+    await tester.tap(find.byTooltip('Decrease quantity'));
     await tester.pump();
-    await tester.tap(find.byIcon(Icons.remove_circle_outline));
+    await tester.tap(find.byTooltip('Decrease quantity'));
     await tester.pump();
     // Quantity dropped to 0 -> the line is removed entirely.
     expect(container.read(cartControllerProvider), isEmpty);
