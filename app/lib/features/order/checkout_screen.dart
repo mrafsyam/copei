@@ -105,49 +105,49 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
                       ),
                     ),
                   ),
+                // Plain ListTiles with a Radio, not RadioListTiles: a
+                // RadioListTile only reacts when its value changes, so an
+                // already-selected "Schedule for later" (the default while
+                // Copei is closed) couldn't open the time picker.
                 RadioGroup<_PickupMode>(
                   groupValue: _pickupMode,
-                  onChanged: (mode) async {
+                  onChanged: (mode) {
                     if (mode == _PickupMode.asap) {
-                      setState(() => _pickupMode = mode!);
-                      return;
-                    }
-                    final picked = await _pickScheduledTime(context);
-                    if (picked != null) {
-                      setState(() {
-                        _pickupMode = _PickupMode.scheduled;
-                        _scheduledTime = picked;
-                      });
+                      setState(() => _pickupMode = _PickupMode.asap);
+                    } else {
+                      _chooseScheduledTime();
                     }
                   },
                   child: Column(
                     children: [
-                      RadioListTile<_PickupMode>(
+                      ListTile(
                         contentPadding: EdgeInsets.zero,
-                        title: Text(l10n.checkoutAsap),
-                        value: _PickupMode.asap,
                         enabled: _isOpenNow,
-                        activeColor: AppColors.amberDark,
+                        leading: Radio<_PickupMode>(
+                          value: _PickupMode.asap,
+                          enabled: _isOpenNow,
+                          activeColor: AppColors.amberDark,
+                        ),
+                        title: Text(l10n.checkoutAsap),
+                        onTap: () => setState(() => _pickupMode = _PickupMode.asap),
                       ),
-                      RadioListTile<_PickupMode>(
+                      ListTile(
                         contentPadding: EdgeInsets.zero,
+                        leading: const Radio<_PickupMode>(
+                          value: _PickupMode.scheduled,
+                          activeColor: AppColors.amberDark,
+                        ),
                         title: Text(
                           _scheduledTime == null
                               ? l10n.checkoutScheduleForLater
                               : l10n.checkoutPickupAt(_scheduledTime!.format(context)),
                         ),
-                        value: _PickupMode.scheduled,
-                        activeColor: AppColors.amberDark,
-                        secondary: _scheduledTime == null
-                            ? null
-                            : IconButton(
-                                icon: const Icon(Icons.edit_outlined),
-                                tooltip: l10n.checkoutChangeTime,
-                                onPressed: () async {
-                                  final picked = await _pickScheduledTime(context);
-                                  if (picked != null) setState(() => _scheduledTime = picked);
-                                },
-                              ),
+                        trailing: Icon(
+                          _scheduledTime == null ? Icons.schedule : Icons.edit_outlined,
+                          color: AppColors.inkSoft,
+                          semanticLabel: _scheduledTime == null ? null : l10n.checkoutChangeTime,
+                        ),
+                        onTap: _chooseScheduledTime,
                       ),
                     ],
                   ),
@@ -243,6 +243,15 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
         ),
       ),
     );
+  }
+
+  Future<void> _chooseScheduledTime() async {
+    final picked = await _pickScheduledTime(context);
+    if (picked == null || !mounted) return;
+    setState(() {
+      _pickupMode = _PickupMode.scheduled;
+      _scheduledTime = picked;
+    });
   }
 
   Future<TimeOfDay?> _pickScheduledTime(BuildContext context) {
