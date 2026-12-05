@@ -67,7 +67,10 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                SectionHeader(icon: Icons.person_outline, title: l10n.checkoutYourDetails),
+                SectionHeader(
+                  icon: Icons.person_outline,
+                  title: l10n.checkoutYourDetails,
+                ),
                 TextField(
                   controller: _nameController,
                   textInputAction: TextInputAction.next,
@@ -93,7 +96,10 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                SectionHeader(icon: Icons.schedule, title: l10n.checkoutPickupTime),
+                SectionHeader(
+                  icon: Icons.schedule,
+                  title: l10n.checkoutPickupTime,
+                ),
                 if (!_isOpenNow)
                   Padding(
                     padding: const EdgeInsets.only(bottom: 4),
@@ -129,7 +135,8 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
                           activeColor: AppColors.amberDark,
                         ),
                         title: Text(l10n.checkoutAsap),
-                        onTap: () => setState(() => _pickupMode = _PickupMode.asap),
+                        onTap: () =>
+                            setState(() => _pickupMode = _PickupMode.asap),
                       ),
                       ListTile(
                         contentPadding: EdgeInsets.zero,
@@ -140,19 +147,28 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
                         title: Text(
                           _scheduledTime == null
                               ? l10n.checkoutScheduleForLater
-                              : l10n.checkoutPickupAt(_scheduledTime!.format(context)),
+                              : l10n.checkoutPickupAt(
+                                  _scheduledTime!.format(context),
+                                ),
                         ),
                         trailing: Icon(
-                          _scheduledTime == null ? Icons.schedule : Icons.edit_outlined,
+                          _scheduledTime == null
+                              ? Icons.schedule
+                              : Icons.edit_outlined,
                           color: AppColors.inkSoft,
-                          semanticLabel: _scheduledTime == null ? null : l10n.checkoutChangeTime,
+                          semanticLabel: _scheduledTime == null
+                              ? null
+                              : l10n.checkoutChangeTime,
                         ),
                         onTap: _chooseScheduledTime,
                       ),
                     ],
                   ),
                 ),
-                Text(l10n.checkoutOutletHours(l10n.outletHours), style: theme.textTheme.bodySmall),
+                Text(
+                  l10n.checkoutOutletHours(l10n.outletHours),
+                  style: theme.textTheme.bodySmall,
+                ),
               ],
             ),
           ),
@@ -161,7 +177,10 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                SectionHeader(icon: Icons.receipt_long, title: l10n.checkoutOrderSummary),
+                SectionHeader(
+                  icon: Icons.receipt_long,
+                  title: l10n.checkoutOrderSummary,
+                ),
                 for (final line in cartLines)
                   Padding(
                     padding: const EdgeInsets.symmetric(vertical: 4),
@@ -200,7 +219,10 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
               ),
               child: Text(
                 _errorMessage!,
-                style: const TextStyle(color: AppColors.error, fontWeight: FontWeight.w600),
+                style: const TextStyle(
+                  color: AppColors.error,
+                  fontWeight: FontWeight.w600,
+                ),
               ),
             ),
           ],
@@ -223,19 +245,26 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
                   const Spacer(),
                   Text(
                     formatMyr(total),
-                    style: theme.textTheme.headlineMedium?.copyWith(fontSize: 20),
+                    style: theme.textTheme.headlineMedium?.copyWith(
+                      fontSize: 20,
+                    ),
                   ),
                 ],
               ),
               const SizedBox(height: 4),
               Align(
                 alignment: Alignment.centerLeft,
-                child: Text(l10n.checkoutPayNext, style: theme.textTheme.bodySmall),
+                child: Text(
+                  l10n.checkoutPayNext,
+                  style: theme.textTheme.bodySmall,
+                ),
               ),
               const SizedBox(height: 10),
               FilledButton(
                 onPressed: _isPlacingOrder ? null : _placeOrder,
-                style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(52)),
+                style: FilledButton.styleFrom(
+                  minimumSize: const Size.fromHeight(52),
+                ),
                 child: Text(l10n.checkoutPlaceOrder),
               ),
             ],
@@ -264,7 +293,8 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
   }
 
   String get _pickupValue {
-    if (_pickupMode == _PickupMode.asap || _scheduledTime == null) return 'ASAP';
+    if (_pickupMode == _PickupMode.asap || _scheduledTime == null)
+      return 'ASAP';
     final t = _scheduledTime!;
     return DateFormat('h:mm a').format(DateTime(2000, 1, 1, t.hour, t.minute));
   }
@@ -278,7 +308,8 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
       setState(() => _errorMessage = l10n.checkoutErrorEmptyCart);
       return;
     }
-    if (_nameController.text.trim().isEmpty || _phoneController.text.trim().isEmpty) {
+    if (_nameController.text.trim().isEmpty ||
+        _phoneController.text.trim().isEmpty) {
       setState(() => _errorMessage = l10n.checkoutErrorGuestDetails);
       return;
     }
@@ -288,7 +319,9 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
         return;
       }
       if (!OutletInfo.isOpenAt(_scheduledTime!.hour)) {
-        setState(() => _errorMessage = l10n.checkoutErrorOutletHours(l10n.outletHours));
+        setState(
+          () => _errorMessage = l10n.checkoutErrorOutletHours(l10n.outletHours),
+        );
         return;
       }
     }

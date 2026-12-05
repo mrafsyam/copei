@@ -8,6 +8,7 @@ import '../../core/currency.dart';
 import '../../core/widgets/section_header.dart';
 import '../../l10n/gen/app_localizations.dart';
 import '../../theme/app_colors.dart';
+import 'order_log.dart';
 import 'pending_order.dart';
 import 'qr_saver.dart';
 
@@ -90,7 +91,10 @@ class _PayBody extends ConsumerWidget {
               Expanded(
                 child: Text(
                   l10n.payNotSentWarning,
-                  style: const TextStyle(fontWeight: FontWeight.w700, color: AppColors.ink),
+                  style: const TextStyle(
+                    fontWeight: FontWeight.w700,
+                    color: AppColors.ink,
+                  ),
                 ),
               ),
             ],
@@ -100,7 +104,18 @@ class _PayBody extends ConsumerWidget {
 
         // 2. Send order on WhatsApp: works before or after paying.
         FilledButton.icon(
-          onPressed: () => launchUrl(order.whatsAppUri, mode: LaunchMode.externalApplication),
+          onPressed: () {
+            // Log to the Google Sheet once per order. Fire-and-forget: it
+            // never waits on the network, so WhatsApp opens straight away.
+            final logged = !order.loggedToSheet && logOrderToSheet(order);
+            launchUrl(order.whatsAppUri, mode: LaunchMode.externalApplication);
+            if (logged) {
+              ref
+                  .read(pendingOrderProvider.notifier)
+                  .save(order.copyWith(loggedToSheet: true))
+                  .ignore();
+            }
+          },
           icon: const Icon(Icons.chat),
           label: Text(l10n.paySendOnWhatsApp),
           style: FilledButton.styleFrom(
@@ -135,9 +150,9 @@ class _PayBody extends ConsumerWidget {
                     ClipboardData(text: order.total.toStringAsFixed(2)),
                   );
                   if (!context.mounted) return;
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(content: Text(l10n.payAmountCopied)),
-                  );
+                  ScaffoldMessenger.of(
+                    context,
+                  ).showSnackBar(SnackBar(content: Text(l10n.payAmountCopied)));
                 },
                 icon: const Icon(Icons.copy, size: 18),
                 label: Text(l10n.payCopyAmount),
@@ -165,7 +180,9 @@ class _PayBody extends ConsumerWidget {
                   if (!context.mounted) return;
                   ScaffoldMessenger.of(context).showSnackBar(
                     SnackBar(
-                      content: Text(saved ? l10n.payQrSaved : l10n.payQrScreenshot),
+                      content: Text(
+                        saved ? l10n.payQrSaved : l10n.payQrScreenshot,
+                      ),
                     ),
                   );
                 },
@@ -188,7 +205,10 @@ class _PayBody extends ConsumerWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              SectionHeader(icon: Icons.receipt_long, title: l10n.checkoutOrderSummary),
+              SectionHeader(
+                icon: Icons.receipt_long,
+                title: l10n.checkoutOrderSummary,
+              ),
               for (final line in order.lines)
                 Padding(
                   padding: const EdgeInsets.symmetric(vertical: 4),

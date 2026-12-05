@@ -61,6 +61,7 @@ class PendingOrder {
     required this.phone,
     required this.pickup,
     required this.placedAt,
+    this.loggedToSheet = false,
   });
 
   factory PendingOrder.fromJson(Map<String, dynamic> json) => PendingOrder(
@@ -71,6 +72,7 @@ class PendingOrder {
     phone: json['phone'] as String,
     pickup: json['pickup'] as String,
     placedAt: DateTime.parse(json['placedAt'] as String),
+    loggedToSheet: json['loggedToSheet'] as bool? ?? false,
   );
 
   final List<OrderLine> lines;
@@ -81,6 +83,19 @@ class PendingOrder {
   final String pickup;
   final DateTime placedAt;
 
+  /// Whether this order has already been sent to the Google Sheet log, so
+  /// tapping "Send order on WhatsApp" again doesn't add a second row.
+  final bool loggedToSheet;
+
+  PendingOrder copyWith({bool? loggedToSheet}) => PendingOrder(
+    lines: lines,
+    name: name,
+    phone: phone,
+    pickup: pickup,
+    placedAt: placedAt,
+    loggedToSheet: loggedToSheet ?? this.loggedToSheet,
+  );
+
   double get total => lines.fold(0, (sum, l) => sum + l.lineTotal);
 
   Map<String, dynamic> toJson() => {
@@ -89,6 +104,7 @@ class PendingOrder {
     'phone': phone,
     'pickup': pickup,
     'placedAt': placedAt.toIso8601String(),
+    'loggedToSheet': loggedToSheet,
   };
 
   /// The text pre-filled in WhatsApp. Kept in English whatever the app's
@@ -130,7 +146,9 @@ class PendingOrderController extends AsyncNotifier<PendingOrder?> {
     final raw = prefs.getString(_pendingOrderKey);
     if (raw == null) return null;
     try {
-      final order = PendingOrder.fromJson(jsonDecode(raw) as Map<String, dynamic>);
+      final order = PendingOrder.fromJson(
+        jsonDecode(raw) as Map<String, dynamic>,
+      );
       if (DateTime.now().difference(order.placedAt) > pendingOrderLifetime) {
         await prefs.remove(_pendingOrderKey);
         return null;
@@ -157,4 +175,6 @@ class PendingOrderController extends AsyncNotifier<PendingOrder?> {
 }
 
 final pendingOrderProvider =
-    AsyncNotifierProvider<PendingOrderController, PendingOrder?>(PendingOrderController.new);
+    AsyncNotifierProvider<PendingOrderController, PendingOrder?>(
+      PendingOrderController.new,
+    );
