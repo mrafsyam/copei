@@ -37,10 +37,10 @@ void main() {
     await tester.tap(find.text('Latte').last);
     await tester.pumpAndSettle();
     expect(find.text('Flavour'), findsOneWidget);
-    expect(find.text('Hazelnut · RM 11.00'), findsOneWidget);
-    await tester.ensureVisible(find.text('Hazelnut · RM 11.00'));
+    expect(find.text('Hazelnut · +RM 1.00'), findsOneWidget);
+    await tester.ensureVisible(find.text('Hazelnut · +RM 1.00'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Hazelnut · RM 11.00'));
+    await tester.tap(find.text('Hazelnut · +RM 1.00'));
     await tester.pumpAndSettle();
     expect(find.text('Add to cart — RM 11.00'), findsOneWidget);
   });

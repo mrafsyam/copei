@@ -142,7 +142,7 @@ const List<MenuItem> copeiMenu = [
   ),
   MenuItem(
     itemId: 'white-coffee',
-    category: 'Favourite',
+    category: 'Copei Favourites',
     name: 'White Coffee',
     description: 'Coffee & condensed milk',
     priceIced: 8,
@@ -157,7 +157,7 @@ const List<MenuItem> copeiMenu = [
   ),
   MenuItem(
     itemId: 'spanish-latte',
-    category: 'Favourite',
+    category: 'Copei Favourites',
     name: 'Spanish Latte',
     description: 'Coffee, condensed milk & full cream milk',
     priceIced: 11,
